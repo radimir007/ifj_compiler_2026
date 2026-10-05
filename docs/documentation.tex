@@ -1,0 +1,82 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[slovak]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[left=2cm, right=2cm, top=2.5cm, bottom=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{longtable}
+
+\begin{document}
+
+\begin{titlepage}
+    \begin{center}
+        {\LARGE\scshape Vysoké učení technické v Brně}\\[0.5cm]
+        {\Large\scshape Fakulta informačních technologií}
+        
+        \vfill
+        
+        {\Huge\bfseries Implementácia prekladača imperatívneho jazyka IFJ26}
+        
+        \vfill
+        
+        \begin{table}[H]
+            \centering
+            \Large
+            \renewcommand{\arraystretch}{1.3}
+            \begin{tabular}{llc}
+                \textbf{Radovan Psotný} & \textbf{xpsotnr00} & \textbf{281877} \\
+                Markus Sedmák & xsedmam00 & 282226 \\
+                Jakub Glézl & xglezlj00 & 282089 \\
+                Martin Viktor & xviktom00 & 282451 \\
+            \end{tabular}
+        \end{table}
+        
+        \vspace{1.5cm}
+        
+        \begin{flushleft}
+            \large
+            \textbf{Zvolený variant (TS):} TRP-izp\\[0.2cm]
+            \textbf{Rozdelenie bodov:} R. Psotný: 25\,\%, M. Sedmák: 25\,\%, J. Glézl: 25\,\%, M. Viktor: 25\,\%\\[0.2cm]
+            \textbf{Rozšírenia:} FUNEXP, BOOLTHEN, INTERPOLATEDS, LAMBDAS, EXTKW, PARAMLISTS\\[0.2cm]
+            \textbf{Git repozitár:} \url{https://github.com/radimir007/ifj_compiler_2026}
+        \end{flushleft}
+    \end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Rozdelenie práce v tíme}
+TODO
+
+\section{Spôsob spolupráce a procesy}
+TODO
+
+\section{Architektúra riešenia}
+TODO: schéma a stručný popis.
+
+\section{Lexikálny analyzátor (Konečný automat)}
+TODO: diagram automatu
+
+\section{Syntaktická analýza}
+TODO: navrhnutá LL gramatika, LL tabuľka
+
+\section{Popis modulov}
+TODO
+
+\section{Využitie AI nástrojov}
+TODO
+
+\section{Bibliografia}
+\begin{thebibliography}{9}
+    \bibitem{ifj_slides} 
+    Ondryáš, O. a Křivka, Z.: Přednášky k předmětu IFJ, Fakulta informačních technologií VUT v Brně, 2026.
+    \bibitem{ial_slides}
+    Přednášky k předmětu IAL, Fakulta informačních technologií VUT v Brně, 2026.
+\end{thebibliography}
+
+\end{document}
