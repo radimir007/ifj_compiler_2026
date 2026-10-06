@@ -1,6 +1,22 @@
+/** 
+ * Project: Implementace překladače imperativního jazyka IFJ26 
+ * 
+ * @file token.h
+ * @brief Header file including enum of token types and 
+ * structure for single lexical token
+ * 
+ * @author Martin Viktor (xviktom00) 
+*/
+
 #ifndef TOKEN_H
 #define TOKEN_H
 
+/**
+ * @enum TokenType
+ * @brief Enum of all token types used by lexer and scanner.
+ * 
+ * Contains: Literals, Identifier, Keywords, Operators and Special token types
+ */
 typedef enum {
     // Literals
     TOK_INT_LIT,
@@ -59,6 +75,11 @@ typedef enum {
     TOK_EOF,           // End of file
 } TokenType;
 
+/**
+ * @struct Token
+ * @brief Structure for a single lexical token, containing its type, 
+ * attribute and location (line, col)
+ */
 typedef struct {
     TokenType type;
     union {
