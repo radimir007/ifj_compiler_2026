@@ -332,6 +332,34 @@ Token get_next_token(Scanner *scanner) {
             die("Lexical Error 1 (Line %d): Tabulator used for indentation.", scanner->current_line);
         }
 
+        // Lines containing only whitespace and a line comment do not affect indentation
+        if (c == '/') {
+            int next_c = next_char(scanner);
+            if (next_c == '/') {
+                // Skip the rest of the line comment until newline or EOF
+                while ((c = next_char(scanner)) != '\n' && c != EOF) {
+                    // Ignore characters inside comment
+                }
+                if (c == EOF) {
+                    if (scanner->indent_top > 0) {
+                        scanner->pending_dedents = scanner->indent_top - 1;
+                        scanner->indent_top = 0;
+                        scanner->indent_stack[0] = 0;
+                        token.type = TOK_DEDENT;
+                        token.line = scanner->current_line;
+                        token.col = scanner->current_col;
+                        return token;
+                    }
+                    token.type = TOK_EOF;
+                    return token;
+                }
+                // Remain at the start of the next line
+                scanner->at_line_start = true;
+                return get_next_token(scanner);
+            }
+            unget_char(scanner, next_c);
+        }
+
         // Ignore indentation if the line contains only a newline or EOF
         if (c == '\n' || c == EOF) {
             if (c == EOF) {
@@ -1135,4 +1163,4 @@ Token get_next_token(Scanner *scanner) {
     }
 
     return token;
-}
+}
