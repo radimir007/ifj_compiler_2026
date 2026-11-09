@@ -46,9 +46,9 @@ typedef enum {
  * 'E' : Error
  */
 static const char prec_table[11][11] = {
-    //           * /  + -  REL  EQ    !   &&   ||    (    )    i    $
+    //           */  +-   REL  ==!=  !   &&   ||    (    )    i    $
     /* * / */ { '>', '>', '>', '>', '<', '>', '>', '<', '>', '<', '>' },
-    /* + - */ { '<', '>', '>', '>', '<', '>', '>', '<', '>', '<', '>' },
+    /* +-  */ { '<', '>', '>', '>', '<', '>', '>', '<', '>', '<', '>' },
     /* REL */ { '<', '<', 'E', '>', '<', '>', '>', '<', '>', '<', '>' },
     /* EQ  */ { '<', '<', '<', 'E', '<', '>', '>', '<', '>', '<', '>' },
     /* !   */ { '>', '>', '>', '>', '<', '>', '>', '<', '>', '<', '>' },
@@ -184,7 +184,7 @@ static void expr_stack_insert_marker(expr_stack_t *stack) {
  * @param symbol Output pointer for table symbol
  * @return true if valid symbol, false otherwise
  */
-static bool token_to_symbol(TokenType type, table_symbol_t *symbol) {
+static bool token_to_symbol(TokenType type, bool expect_operand, table_symbol_t *symbol) {
     switch (type) {
         case TOK_INT_LIT:
         case TOK_DOUBLE_LIT:
@@ -197,7 +197,11 @@ static bool token_to_symbol(TokenType type, table_symbol_t *symbol) {
             return true;
         case TOK_PLUS:
         case TOK_MINUS:
-            *symbol = SYM_PLUS_MINUS;
+            if(expect_operand){
+                *symbol = SYM_NOT;
+            } else {
+                *symbol = SYM_PLUS_MINUS;
+            }
             return true;
         case TOK_STAR:
         case TOK_SLASH:
@@ -317,11 +321,19 @@ static void verify_and_combine(expr_stack_t *stack, Parser *p) {
             expr_error("Expected value in expression", p);
         }
     } else if (count == 2) {
-        // Not: ! followed by expression
-        if (stack->items[marker_index + 1].type != STACK_SYMBOL ||
-            stack->items[marker_index + 1].symbol != SYM_NOT ||
-            stack->items[marker_index + 2].type != STACK_EXPR) {
-            expr_error("Expected expression after '!'", p);
+        // Unit literal: ( )
+        bool is_unit = (stack->items[marker_index + 1].type == STACK_SYMBOL &&
+                        stack->items[marker_index + 1].symbol == SYM_LPAREN &&
+                        stack->items[marker_index + 2].type == STACK_SYMBOL &&
+                        stack->items[marker_index + 2].symbol == SYM_RPAREN);
+
+        // Unary operation: ! expression, - expression, + expression
+        bool is_unary = (stack->items[marker_index + 1].type == STACK_SYMBOL &&
+                         stack->items[marker_index + 1].symbol == SYM_NOT &&
+                         stack->items[marker_index + 2].type == STACK_EXPR);
+
+        if (!is_unit && !is_unary) {
+            expr_error("Invalid syntax in expression", p);
         }
     } else if (count == 3) {
         // Parentheses: ( expression )
@@ -372,6 +384,7 @@ int parse_expr(Parser *p) {
     expr_stack_push(&stack, end_marker);
 
     int paren_depth = 0;
+    bool expect_operand = true;
 
     while (true) {
         // Find top terminal symbol on stack
@@ -387,7 +400,7 @@ int parse_expr(Parser *p) {
         if (is_end_of_expr(p->current_token.type, paren_depth)) {
             current_symbol = SYM_END;
         } else {
-            bool is_valid = token_to_symbol(p->current_token.type, &current_symbol);
+            bool is_valid = token_to_symbol(p->current_token.type, expect_operand, &current_symbol);
             if (!is_valid) {
                 expr_stack_destroy(&stack);
                 expr_error("Unexpected token in expression", p);
@@ -422,6 +435,12 @@ int parse_expr(Parser *p) {
             }
 
             next_token(p);
+
+            if (current_symbol == SYM_VALUE || current_symbol == SYM_RPAREN) {
+                expect_operand = false;
+            } else {
+                expect_operand = true;
+            }
             
             // Function call: parse arguments and replace with an expression
             if (item.token.type == TOK_ID && (p->current_token.type == TOK_LPAREN || p->current_token.type == TOK_DOT)) {
@@ -430,6 +449,7 @@ int parse_expr(Parser *p) {
                 stack.top--;
             }
         } else if (action == '=') {
+            expect_operand = false;
             // Match: push ')' and read next token
             stack_item_t item = {
                 .type = STACK_SYMBOL,

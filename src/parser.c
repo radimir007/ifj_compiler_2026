@@ -208,11 +208,7 @@ static void check_else_part(Parser *p);
  * @param p Pointer to parser
  */
 static void check_var_def(Parser *p) {
-    if (p->current_token.type == TOK_VAL || p->current_token.type == TOK_VAR) {
-        next_token(p);
-    } else {
-        parsing_error("Expected 'val' or 'var' for variable definition", p);
-    }
+    next_token(p);
     check_token(p, TOK_ID, "Expected variable name after 'val' or 'var'");
     check_return_type(p);
     check_token(p, TOK_ASSIGN, "Expected '=' in variable definition");
@@ -256,14 +252,12 @@ static void check_else_part(Parser *p) {
  * @param p Pointer to parser
  */
 static void check_if_stat(Parser *p) {
-    if (p->current_token.type == TOK_IF) {
-        next_token(p);
-        check_expr(p);
-        check_token(p, TOK_THEN, "Expected 'then' after 'if' condition");
-        check_token(p, TOK_NEWLINE, "Expected newline after 'then'");
-        check_block(p);
-        check_else_part(p);
-    }
+    next_token(p);
+    check_expr(p);
+    check_token(p, TOK_THEN, "Expected 'then' after 'if' condition");
+    check_token(p, TOK_NEWLINE, "Expected newline after 'then'");
+    check_block(p);
+    check_else_part(p);
 }
 
 /**
@@ -285,7 +279,7 @@ static void check_while_stat(Parser *p) {
  * @param p Pointer to parser
  */
 static void check_opt_expr(Parser *p) {
-    if (p->current_token.type != TOK_NEWLINE && p->current_token.type != TOK_DEDENT) {
+    if (p->current_token.type != TOK_NEWLINE && p->current_token.type != TOK_DEDENT && p->current_token.type != TOK_SEMICOLON && p->current_token.type != TOK_EOF) {
         check_expr(p);
     }
 }
@@ -360,6 +354,12 @@ static void check_id_continue(Parser *p) {
 static void check_statement(Parser *p) {
     // Rule 21: Empty newline inside a block
     if (p->current_token.type == TOK_NEWLINE) {
+        next_token(p);
+        return;
+    }
+
+    // Semicolon statement separator
+    if (p->current_token.type == TOK_SEMICOLON) {
         next_token(p);
         return;
     }
