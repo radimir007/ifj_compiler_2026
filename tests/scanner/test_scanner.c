@@ -2,7 +2,7 @@
  * Project: Implementace překladače imperativního jazyka IFJ26
  *
  * @file test_scanner.c
- * @brief Unit tests for the lexical analyzer (scanner) in pure C.
+ * @brief Unit tests for the lexical analyzer (scanner)
  *
  * @author Markus Sedmak (xsedmam00)
  */
@@ -498,7 +498,135 @@ static void test_invalid_inputs(void) {
     assert_lexical_error("s\"hello $ \"");
     assert_lexical_error("s\"unclosed interp");
 
+    // 8. Invalid numeric suffixes after d/D and tab indentation before code
+    assert_lexical_error("3.14do");
+    assert_lexical_error("10d_1");
+    assert_lexical_error("1.5dd");
+    assert_lexical_error("  \tval x = 1\n");
+
+    // 9. Invalid indentation inside parentheses and invalid multiline block comment
+    assert_lexical_error("val x = (\n1 + 2\n)\n");
+    assert_lexical_error("def foo(): Unit =\n    val x = (\n    1 + 2\n    )\n");
+    assert_lexical_error("val x = (1 + /* multi\n    line */ 2)\n");
+
     printf("  [PASS] test_invalid_inputs\n");
+}
+
+/**
+ * @brief Tests multiline expressions and comments inside parentheses
+ */
+static void test_multiline_parentheses(void) {
+    // Valid multiline expression at top level
+    const char *input1 =
+        "val x = (\n"
+        "    1 + 2\n"
+        "    )\n";
+    Scanner sc;
+    FILE *f = setup_scanner(&sc, input1);
+
+    TokenType expected1[] = {
+        TOK_VAL, TOK_ID, TOK_ASSIGN, TOK_LPAREN,
+        TOK_INT_LIT, TOK_PLUS, TOK_INT_LIT, TOK_RPAREN,
+        TOK_NEWLINE, TOK_EOF
+    };
+    for (size_t i = 0; i < sizeof(expected1) / sizeof(expected1[0]); i++) {
+        Token t = get_next_token(&sc);
+        assert(t.type == expected1[i]);
+        if (t.type == TOK_ID) free(t.attribute.string_val);
+    }
+    teardown_scanner(&sc, f);
+
+    // Valid multiline parentheses inside an indented block with comments
+    const char *input2 =
+        "def foo(): Unit =\n"
+        "    val x = (\n"
+        "        // comment inside parens\n"
+        "        1 + /* multi\n"
+        "        line */\n"
+        "        2\n"
+        "        )\n";
+    f = setup_scanner(&sc, input2);
+
+    TokenType expected2[] = {
+        TOK_DEF, TOK_ID, TOK_LPAREN, TOK_RPAREN, TOK_COLON, TOK_UNIT, TOK_ASSIGN, TOK_NEWLINE,
+        TOK_INDENT,
+        TOK_VAL, TOK_ID, TOK_ASSIGN, TOK_LPAREN,
+        TOK_INT_LIT, TOK_PLUS, TOK_INT_LIT, TOK_RPAREN, TOK_NEWLINE,
+        TOK_DEDENT, TOK_EOF
+    };
+    for (size_t i = 0; i < sizeof(expected2) / sizeof(expected2[0]); i++) {
+        Token t = get_next_token(&sc);
+        assert(t.type == expected2[i]);
+        if (t.type == TOK_ID) free(t.attribute.string_val);
+    }
+    teardown_scanner(&sc, f);
+
+    printf("  [PASS] test_multiline_parentheses\n");
+}
+
+/**
+ * @brief Tests block comment lines, whitespace-only lines with tabs, and EOF position
+ */
+static void test_edge_cases(void) {
+    // Comment-only lines and whitespace-only line with tab inside block
+    const char *input =
+        "def foo(): Unit =\n"
+        "    val x = 1\n"
+        "/* ignored col 0 */\n"
+        "  /* ignored 2 spaces */ /* second */\n"
+        "/* ignored\n"
+        "   multiline */\n"
+        "\t   \n"
+        "    /* inline */ val y = 2\n";
+    Scanner sc;
+    FILE *f = setup_scanner(&sc, input);
+
+    TokenType expected[] = {
+        TOK_DEF, TOK_ID, TOK_LPAREN, TOK_RPAREN, TOK_COLON, TOK_UNIT, TOK_ASSIGN, TOK_NEWLINE,
+        TOK_INDENT,
+        TOK_VAL, TOK_ID, TOK_ASSIGN, TOK_INT_LIT, TOK_NEWLINE,
+        TOK_NEWLINE,
+        TOK_NEWLINE,
+        TOK_NEWLINE,
+        TOK_VAL, TOK_ID, TOK_ASSIGN, TOK_INT_LIT, TOK_NEWLINE,
+        TOK_DEDENT, TOK_EOF
+    };
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
+        Token t = get_next_token(&sc);
+        assert(t.type == expected[i]);
+        if (t.type == TOK_ID) free(t.attribute.string_val);
+    }
+    teardown_scanner(&sc, f);
+
+    // Empty input must have initialized EOF line and col
+    f = setup_scanner(&sc, "");
+    Token eof_tok = get_next_token(&sc);
+    assert(eof_tok.type == TOK_EOF);
+    assert(eof_tok.line == 1);
+    assert(eof_tok.col == 1);
+    teardown_scanner(&sc, f);
+
+    // Double with 'd' suffix followed by dot operator
+    f = setup_scanner(&sc, "3.14d.toInt");
+    Token td = get_next_token(&sc);
+    assert(td.type == TOK_DOUBLE_LIT);
+    assert(get_next_token(&sc).type == TOK_DOT);
+    Token tid = get_next_token(&sc);
+    assert(tid.type == TOK_ID && strcmp(tid.attribute.string_val, "toInt") == 0);
+    free(tid.attribute.string_val);
+    assert(get_next_token(&sc).type == TOK_EOF);
+    teardown_scanner(&sc, f);
+
+    // Keyword after '$' in interpolated string should not become TOK_ID
+    f = setup_scanner(&sc, "s\"$if\"");
+    assert(get_next_token(&sc).type == TOK_INTERP_START);
+    assert(get_next_token(&sc).type == TOK_DOLLAR);
+    assert(get_next_token(&sc).type == TOK_IF);
+    assert(get_next_token(&sc).type == TOK_INTERP_END);
+    assert(get_next_token(&sc).type == TOK_EOF);
+    teardown_scanner(&sc, f);
+
+    printf("  [PASS] test_edge_cases\n");
 }
 
 int main(void) {
@@ -512,6 +640,8 @@ int main(void) {
     test_comments();
     test_indentation();
     test_interpolation();
+    test_multiline_parentheses();
+    test_edge_cases();
     test_invalid_inputs();
 
     printf("All scanner tests passed successfully.\n");
