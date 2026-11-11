@@ -24,6 +24,17 @@
     } while(0)
 
 /**
+ * @brief Macro for internal compiler errors (exits with code 99)
+ */
+#define die_internal(...) \
+    do { \
+        fprintf(stderr, "Internal Error: "); \
+        fprintf(stderr, __VA_ARGS__); \
+        fprintf(stderr, "\n"); \
+        exit(99); \
+    } while(0)
+
+/**
  * @brief Macro to safely free memory and set the dangling pointer to NULL
  */
 #define xfree(ptr) do { \
@@ -40,7 +51,7 @@
 static void *xmalloc(size_t size) {
     void *ptr = malloc(size);
     if (!ptr && size > 0) {
-        die("Memory allocation failed (xmalloc for %zu bytes).", size);
+        die_internal("Memory allocation failed (xmalloc for %zu bytes).", size);
     }
     return ptr;
 }
@@ -51,7 +62,7 @@ static void *xmalloc(size_t size) {
 static void *xrealloc(void *ptr, size_t size) {
     void *new_ptr = realloc(ptr, size);
     if (!new_ptr && size > 0) {
-        die("Memory reallocation failed (xrealloc for %zu bytes).", size);
+        die_internal("Memory reallocation failed (xrealloc for %zu bytes).", size);
     }
     return new_ptr;
 }
@@ -100,8 +111,7 @@ static TokenType check_keyword(const char *str) {
 static bool push_mode(Scanner *scanner, ScannerMode mode) {
     if (scanner->stack_top >= STACK_MAX - 1) {
         // Stack overflow - nesting is too deep
-        fprintf(stderr, "Internal Error: Mode stack overflow (nesting too deep).\n");
-        return false;
+        die_internal("Mode stack overflow (nesting too deep).");
     }
     scanner->mode_stack[++(scanner->stack_top)] = mode;
     return true;
@@ -171,8 +181,7 @@ static void clear_buffer(Scanner *scanner) {
  */
 static bool push_indent(Scanner *scanner, int spaces) {
     if (scanner->indent_top >= STACK_MAX - 1) {
-        fprintf(stderr, "Internal Error: Indentation stack overflow (nesting too deep).\n");
-        return false;
+        die_internal("Indentation stack overflow (nesting too deep).");
     }
     scanner->indent_stack[++(scanner->indent_top)] = spaces;
     return true;
@@ -281,7 +290,7 @@ static void unget_char(Scanner *scanner, int c) {
         if (scanner->unget_count < 4) {
             scanner->unget_buf[scanner->unget_count++] = c;
         } else {
-            die("Internal Error: Unget buffer overflow.");
+            die_internal("Unget buffer overflow.");
         }
         
         // Move the reading head one step back for accurate error reporting
@@ -289,6 +298,46 @@ static void unget_char(Scanner *scanner, int c) {
             scanner->current_line--;
         } else {
             scanner->current_col--;
+        }
+    }
+}
+
+/**
+ * @brief (Static) Skips nested block comment and checks trailing chars after newline
+ */
+static void skip_block_comment(Scanner *scanner, bool *contained_newline, bool *hit_eof) {
+    int nesting_level = 1;
+    *contained_newline = false;
+    *hit_eof = false;
+
+    while (nesting_level > 0) {
+        int c = next_char(scanner);
+        if (c == EOF) {
+            die("Lexical Error 1 (Line %d): Unterminated block comment.", scanner->current_line);
+        }
+        if (c == '\n') {
+            *contained_newline = true;
+        }
+        if (c == '/') {
+            int check_c = next_char(scanner);
+            if (check_c == '*') nesting_level++;
+            else unget_char(scanner, check_c);
+        } else if (c == '*') {
+            int check_c = next_char(scanner);
+            if (check_c == '/') nesting_level--;
+            else unget_char(scanner, check_c);
+        }
+    }
+
+    if (*contained_newline) {
+        int check_trailing;
+        while ((check_trailing = next_char(scanner)) != '\n' && check_trailing != EOF) {
+            if (check_trailing != ' ' && check_trailing != '\t' && check_trailing != '\r') {
+                die("Lexical Error 1 (Line %d): Unexpected characters after a block comment containing a newline.", scanner->current_line);
+            }
+        }
+        if (check_trailing == EOF) {
+            *hit_eof = true;
         }
     }
 }
@@ -307,6 +356,8 @@ Token get_next_token(Scanner *scanner) {
     Token token;
     token.type = TOK_EOF;
     token.attribute.string_val = NULL;
+    token.line = scanner->current_line;
+    token.col = scanner->current_col;
     
     // Process any pending DEDENT tokens from previous line analyses
     if (scanner->pending_dedents > 0) {
@@ -320,47 +371,62 @@ Token get_next_token(Scanner *scanner) {
     // Handle line indentation
     if (scanner->at_line_start) {
         int space_count = 0;
+        bool saw_tab = false;
+        bool saw_block_comment = false;
         int c;
 
         // Count leading spaces
         while ((c = next_char(scanner)) == ' ') {
             space_count++;
         }
-
-        // Tabulator at the start of a non-empty line - Lexical Error 1
-        if (c == '\t') {
-            die("Lexical Error 1 (Line %d): Tabulator used for indentation.", scanner->current_line);
+        while (c == ' ' || c == '\t' || c == '\r') {
+            if (c == '\t') saw_tab = true;
+            c = next_char(scanner);
         }
 
-        // Lines containing only whitespace and a line comment do not affect indentation
-        if (c == '/') {
+        // Ignore comments at line start so they do not affect indentation
+        while (c == '/') {
             int next_c = next_char(scanner);
             if (next_c == '/') {
-                // Skip the rest of the line comment until newline or EOF
-                while ((c = next_char(scanner)) != '\n' && c != EOF) {
-                    // Ignore characters inside comment
+                if (saw_tab) {
+                    die("Lexical Error 1 (Line %d): Tabulator used for indentation.", scanner->current_line);
                 }
-                if (c == EOF) {
-                    if (scanner->indent_top > 0) {
-                        scanner->pending_dedents = scanner->indent_top - 1;
-                        scanner->indent_top = 0;
-                        scanner->indent_stack[0] = 0;
-                        token.type = TOK_DEDENT;
+                while ((c = next_char(scanner)) != '\n' && c != EOF) {
+                }
+                break;
+            } else if (next_c == '*') {
+                if (saw_tab) {
+                    die("Lexical Error 1 (Line %d): Tabulator used for indentation.", scanner->current_line);
+                }
+                saw_block_comment = true;
+                bool contained_newline = false;
+                bool hit_eof = false;
+                skip_block_comment(scanner, &contained_newline, &hit_eof);
+                if (contained_newline) {
+                    if (hit_eof) {
+                        c = EOF;
+                        break;
+                    }
+                    scanner->at_line_start = true;
+                    if (scanner->paren_count == 0) {
+                        token.type = TOK_NEWLINE;
                         token.line = scanner->current_line;
                         token.col = scanner->current_col;
                         return token;
                     }
-                    token.type = TOK_EOF;
-                    return token;
+                    return get_next_token(scanner);
                 }
-                // Remain at the start of the next line
-                scanner->at_line_start = true;
-                return get_next_token(scanner);
+                c = next_char(scanner);
+                while (c == ' ' || c == '\t' || c == '\r') {
+                    c = next_char(scanner);
+                }
+                continue;
             }
             unget_char(scanner, next_c);
+            break;
         }
 
-        // Ignore indentation if the line contains only a newline or EOF
+        // Ignore indentation if the line contains only whitespace/comments or EOF
         if (c == '\n' || c == EOF) {
             if (c == EOF) {
                 // If there are active indentation levels, 
@@ -380,7 +446,18 @@ Token get_next_token(Scanner *scanner) {
             }
             // Remain at the start of the next line
             scanner->at_line_start = true;
+            if (saw_block_comment && scanner->paren_count == 0) {
+                token.type = TOK_NEWLINE;
+                token.line = scanner->current_line;
+                token.col = scanner->current_col;
+                return token;
+            }
             return get_next_token(scanner);
+        }
+
+        // Tabulator at the start of a non-empty line - Lexical Error 1
+        if (saw_tab) {
+            die("Lexical Error 1 (Line %d): Tabulator used for indentation.", scanner->current_line);
         }
 
         // Valid character found (put it back for the main FSM)
@@ -462,8 +539,8 @@ Token get_next_token(Scanner *scanner) {
                 if (c == '\n') {
                     scanner->at_line_start = true;
                     if (scanner->paren_count > 0) {
-                        // In parentheses \n is a whitespace, not returning TOK_NEWLINE
-                        continue;
+                        // Re-enter get_next_token so the next line's indentation is checked
+                        return get_next_token(scanner);
                     }
                     token.type = TOK_NEWLINE;
                     return token;
@@ -489,45 +566,16 @@ Token get_next_token(Scanner *scanner) {
                         continue;
                     } 
                     else if (next_c == '*') {
-                        // Block comments with nesting
-                        int nesting_level = 1;
-                        // Track if the block comment contains a newline
                         bool contained_newline = false;
+                        bool hit_eof = false;
+                        skip_block_comment(scanner, &contained_newline, &hit_eof);
                         
-                        while (nesting_level > 0) {
-                            c = next_char(scanner);
-                            if (c == EOF) {
-                                die("Lexical Error 1 (Line %d): Unterminated block comment.", scanner->current_line);
-                            }
-                            
-                            // Record the presence of a newline
-                            if (c == '\n') contained_newline = true;
-                            
-                            // Check for nested block comment start or end
-                            if (c == '/') {
-                                int check_c = next_char(scanner);
-                                if (check_c == '*') nesting_level++;
-                                else unget_char(scanner, check_c);
-                            } 
-                            else if (c == '*') {
-                                int check_c = next_char(scanner);
-                                if (check_c == '/') nesting_level--;
-                                else unget_char(scanner, check_c);
-                            }
-                        }
-                        
-                        // If the block comment contained a newline, 
-                        // it acts as a TOK_NEWLINE
+                        // If the block comment contained a newline, it acts as a TOK_NEWLINE
                         if (contained_newline) {
-                            // Check if there are any non-whitespace characters left on the physical line
-                            int check_trailing;
-                            while ((check_trailing = next_char(scanner)) != '\n' && check_trailing != EOF) {
-                                if (check_trailing != ' ' && check_trailing != '\t' && check_trailing != '\r') {
-                                    die("Lexical Error 1 (Line %d): Unexpected characters after a block comment containing a newline.", scanner->current_line);
-                                }
-                            }
-                            
                             scanner->at_line_start = true;
+                            if (scanner->paren_count > 0) {
+                                return get_next_token(scanner);
+                            }
                             token.type = TOK_NEWLINE;
                             return token;
                         }
@@ -852,7 +900,11 @@ Token get_next_token(Scanner *scanner) {
                     next_c = next_char(scanner);
                     if (next_c == 'd' || next_c == 'D') {
                         is_double = true;
-                        // Suffix consumed but not appended
+                        int after_suffix = next_char(scanner);
+                        if (isalnum(after_suffix) || after_suffix == '_') {
+                            die("Lexical Error 1 (Line %d): Invalid suffix for numeric literal.", scanner->current_line);
+                        }
+                        unget_char(scanner, after_suffix);
                     } else if (next_c == 'f' || next_c == 'F') {
                         die("Lexical Error 1 (Line %d): Suffix f/F is not supported.", scanner->current_line);
                     } else if (isalpha(next_c) || next_c == '_') {
@@ -1149,9 +1201,11 @@ Token get_next_token(Scanner *scanner) {
 
                     // Immediately return to the previous interpolated string mode
                     pop_mode(scanner);
-                    token.type = TOK_ID;
-                    token.attribute.string_val = (char *)xmalloc(scanner->buffer_length + 1);
-                    strcpy(token.attribute.string_val, scanner->buffer);
+                    token.type = check_keyword(scanner->buffer);
+                    if (token.type == TOK_ID) {
+                        token.attribute.string_val = (char *)xmalloc(scanner->buffer_length + 1);
+                        strcpy(token.attribute.string_val, scanner->buffer);
+                    }
                     return token;
                 }
 
@@ -1163,4 +1217,4 @@ Token get_next_token(Scanner *scanner) {
     }
 
     return token;
-}
+}
