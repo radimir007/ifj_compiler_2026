@@ -193,6 +193,7 @@ static bool token_to_symbol(TokenType type, bool expect_operand, table_symbol_t 
         case TOK_TRUE:
         case TOK_FALSE:
         case TOK_ID:
+        case TOK_INTERP_START:
             *symbol = SYM_VALUE;
             return true;
         case TOK_PLUS:
@@ -367,6 +368,66 @@ static void verify_and_combine(expr_stack_t *stack, Parser *p) {
 }
 
 /**
+ * @brief Parses the contents of an interpolation block: ${ expr } or ${ block }
+ * 
+ * Supports single expressions, multiline expressions, and blocks of statements
+ * (including variable definitions, control flow, and expressions separated by newlines or semicolons).
+ * 
+ * @param p Pointer to parser
+ */
+static void parse_interp_block_or_expr(Parser *p) {
+    // If empty right away: ${} -> error
+    if (p->current_token.type == TOK_RBRACE) {
+        expr_error("Expected expression or block in interpolated string", p);
+    }
+
+    // Skip leading newlines
+    while (p->current_token.type == TOK_NEWLINE) {
+        next_token(p);
+    }
+
+    // If empty after newlines: ${\n} -> error
+    if (p->current_token.type == TOK_RBRACE || p->current_token.type == TOK_EOF) {
+        expr_error("Expected expression or block in interpolated string", p);
+    }
+
+    bool has_indent = false;
+    if (p->current_token.type == TOK_INDENT) {
+        has_indent = true;
+        next_token(p);
+    }
+
+    // Skip any newlines after indent
+    while (p->current_token.type == TOK_NEWLINE) {
+        next_token(p);
+    }
+
+    int stmt_count = 0;
+    while (p->current_token.type != TOK_RBRACE &&
+           p->current_token.type != TOK_DEDENT &&
+           p->current_token.type != TOK_EOF) {
+        TokenType before_type = p->current_token.type;
+        check_statement(p);
+        if (before_type != TOK_NEWLINE && before_type != TOK_SEMICOLON) {
+            stmt_count++;
+        }
+    }
+
+    if (stmt_count == 0) {
+        expr_error("Expected expression or statement in interpolated string", p);
+    }
+
+    if (has_indent) {
+        check_token(p, TOK_DEDENT, "Expected dedent after indented block in interpolated string");
+    }
+
+    // Skip trailing newlines before closing '}'
+    while (p->current_token.type == TOK_NEWLINE) {
+        next_token(p);
+    }
+}
+
+/**
  * @brief Main function for parsing expressions
  * 
  * Uses precedence table to parse tokens until only the expression remains.
@@ -442,8 +503,31 @@ int parse_expr(Parser *p) {
                 expect_operand = true;
             }
             
-            // Function call: parse arguments and replace with an expression
-            if (item.token.type == TOK_ID && (p->current_token.type == TOK_LPAREN || p->current_token.type == TOK_DOT)) {
+            // Interpolated string: parse internal fragments and closing quote
+            if (item.token.type == TOK_INTERP_START) {
+                while (p->current_token.type != TOK_INTERP_END && p->current_token.type != TOK_EOF) {
+                    if (p->current_token.type == TOK_INTERP_RAW) {
+                        next_token(p);
+                    } else if (p->current_token.type == TOK_DOLLAR) {
+                        next_token(p);
+                        check_token(p, TOK_ID, "Expected identifier after '$' in interpolated string");
+                    } else if (p->current_token.type == TOK_LBRACE) {
+                        next_token(p);
+                        parse_interp_block_or_expr(p);
+                        check_token(p, TOK_RBRACE, "Expected '}' after expression in interpolated string");
+                    } else {
+                        expr_error("Unexpected token in interpolated string", p);
+                    }
+                }
+                check_token(p, TOK_INTERP_END, "Expected end of interpolated string");
+                expect_operand = false;
+                if (p->current_token.type == TOK_DOT) {
+                    check_call_or_tail(p);
+                    stack.items[stack.top - 1].type = STACK_EXPR;
+                    stack.top--;
+                }
+            } else if (item.token.type == TOK_ID && (p->current_token.type == TOK_LPAREN || p->current_token.type == TOK_DOT)) {
+                // Function call: parse arguments and replace with an expression
                 check_call_or_tail(p);
                 stack.items[stack.top - 1].type = STACK_EXPR;
                 stack.top--;

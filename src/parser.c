@@ -27,7 +27,32 @@ static void parsing_error(const char* msg, Parser* p) {
 }
 
 /**
- * @brief Frees token string and gets next token from scanner
+ * @brief Peeks at the n-th token ahead (1-based index)
+ * 
+ * @param p Pointer to parser
+ * @param n Lookahead depth (1 = next token, 2 = token after next, etc.)
+ * @return Token Lookahead token
+ */
+Token peek_token_nth(Parser* p, int n) {
+    while (p->lookahead_count < n && p->lookahead_count < LOOKAHEAD_MAX) {
+        p->lookahead_buf[p->lookahead_count] = get_next_token(p->scanner);
+        p->lookahead_count++;
+    }
+    return p->lookahead_buf[n - 1];
+}
+
+/**
+ * @brief Peeks at the next token without advancing the current token
+ * 
+ * @param p Pointer to parser
+ * @return Token Lookahead token
+ */
+Token peek_token(Parser* p) {
+    return peek_token_nth(p, 1);
+}
+
+/**
+ * @brief Frees token string and gets next token from scanner or lookahead buffer
  * 
  * @param p Pointer to parser
  */
@@ -38,7 +63,16 @@ void next_token(Parser* p) {
         free(p->current_token.attribute.string_val);
         p->current_token.attribute.string_val = NULL;
     }
-    p->current_token = get_next_token(p->scanner);
+    if (p->lookahead_count > 0) {
+        p->current_token = p->lookahead_buf[0];
+        for (int i = 0; i < p->lookahead_count - 1; i++) {
+            p->lookahead_buf[i] = p->lookahead_buf[i + 1];
+        }
+        p->lookahead_count--;
+        p->lookahead_buf[p->lookahead_count].attribute.string_val = NULL;
+    } else {
+        p->current_token = get_next_token(p->scanner);
+    }
 }
 
 /**
@@ -48,7 +82,7 @@ void next_token(Parser* p) {
  * @param expected Expected token type
  * @param err_msg Error message to show if check fails
  */
-static void check_token(Parser* p, TokenType expected, const char* err_msg) {
+void check_token(Parser* p, TokenType expected, const char* err_msg) {
     if (p->current_token.type == expected) {
         next_token(p);
     } else {
@@ -143,10 +177,14 @@ static void check_param_list(Parser *p) {
 
     // Rules 52 and 53: Next parameters separated by comma
     while (p->current_token.type == TOK_COMMA) {
+        int comma_line = p->current_token.line;
         next_token(p);
         
-        // Allow trailing comma before ')'
+        // Allow trailing comma before ')' only if followed by a newline
         if (p->current_token.type == TOK_RPAREN) {
+            if (p->current_token.line <= comma_line) {
+                parsing_error("Trailing comma must be followed by a newline before ')'", p);
+            }
             break;
         }
 
@@ -190,13 +228,41 @@ static void check_return_type(Parser *p) {
     }
 }
 
+static void check_lambda_expr(Parser *p);
+
 /**
- * @brief Calls expression parser
+ * @brief Checks if lookahead indicates a lambda expression starting with '('
+ * 
+ * @param p Pointer to parser
+ * @return true if lambda, false otherwise
+ */
+static bool is_lambda_ahead(Parser *p) {
+    if (p->current_token.type != TOK_LPAREN) {
+        return false;
+    }
+    Token t1 = peek_token_nth(p, 1);
+    if (t1.type == TOK_RPAREN) {
+        Token t2 = peek_token_nth(p, 2);
+        return (t2.type == TOK_ARROW);
+    }
+    if (t1.type == TOK_ID) {
+        Token t2 = peek_token_nth(p, 2);
+        return (t2.type == TOK_COLON);
+    }
+    return false;
+}
+
+/**
+ * @brief Calls expression parser or lambda parser
  * 
  * @param p Pointer to parser
  */
-static void check_expr(Parser *p) {
-    parse_expr(p);
+void check_expr(Parser *p) {
+    if (is_lambda_ahead(p)) {
+        check_lambda_expr(p);
+    } else {
+        parse_expr(p);
+    }
 }
 
 static void check_block(Parser *p);
@@ -291,7 +357,15 @@ static void check_opt_expr(Parser *p) {
  */
 static void check_arg_next(Parser *p) {
     if (p->current_token.type == TOK_COMMA) {
+        int comma_line = p->current_token.line;
         next_token(p);
+        // Allow trailing comma before ')' only if followed by a newline
+        if (p->current_token.type == TOK_RPAREN) {
+            if (p->current_token.line <= comma_line) {
+                parsing_error("Trailing comma must be followed by a newline before ')'", p);
+            }
+            return;
+        }
         check_expr(p);
         check_arg_next(p);
     }
@@ -333,25 +407,11 @@ void check_call_or_tail(Parser *p) {
 }
 
 /**
- * @brief Rule 22: Parses statement starting with an identifier (assignment or function call)
- * 
- * @param p Pointer to parser
- */
-static void check_id_continue(Parser *p) {
-    if (p->current_token.type == TOK_ASSIGN) {
-        next_token(p);
-        check_expr(p);
-    } else {
-        check_call_or_tail(p); 
-    }
-}
-
-/**
  * @brief Rules 17 to 23: Parses a single statement in a block
  * 
  * @param p Pointer to parser
  */
-static void check_statement(Parser *p) {
+void check_statement(Parser *p) {
     // Rule 21: Empty newline inside a block
     if (p->current_token.type == TOK_NEWLINE) {
         next_token(p);
@@ -389,21 +449,31 @@ static void check_statement(Parser *p) {
         return;
     }
 
-    // Rule 22: Assignment or function call starting with an identifier
+    // Rule 22: Assignment or standalone expression starting with an identifier
     if (p->current_token.type == TOK_ID) {
-        next_token(p);
-        check_id_continue(p);
+        Token next = peek_token(p);
+        if (next.type == TOK_ASSIGN) {
+            next_token(p);
+            check_token(p, TOK_ASSIGN, "Expected '=' in assignment");
+            check_expr(p);
+        } else {
+            check_expr(p);
+        }
         return;
     }
 
-    // Rule 20: Standalone expression as a statement (literal or parentheses)
+    // Rule 20: Standalone expression as a statement (literal, parentheses, unary op, or interpolated string)
     if (p->current_token.type == TOK_INT_LIT ||
         p->current_token.type == TOK_DOUBLE_LIT ||
         p->current_token.type == TOK_STRING_LIT ||
         p->current_token.type == TOK_TRUE ||
         p->current_token.type == TOK_FALSE ||
         p->current_token.type == TOK_UNIT_LIT ||
-        p->current_token.type == TOK_LPAREN) {
+        p->current_token.type == TOK_LPAREN ||
+        p->current_token.type == TOK_NEG ||
+        p->current_token.type == TOK_MINUS ||
+        p->current_token.type == TOK_PLUS ||
+        p->current_token.type == TOK_INTERP_START) {
         check_expr(p);
         return;
     }
@@ -567,11 +637,14 @@ static void check_top_level_list(Parser *p) {
 }
 
 /**
- * @brief Parses lambda body
+ * @brief Parses lambda body (expression or indented block)
  * 
  * @param p Pointer to parser
  */
 static void check_lambda_body(Parser *p) {
+    if (p->current_token.type == TOK_NEWLINE) {
+        next_token(p);
+    }
     if (p->current_token.type == TOK_INDENT) {
         check_block(p);
     } else {
@@ -584,7 +657,7 @@ static void check_lambda_body(Parser *p) {
  * 
  * @param p Pointer to parser
  */
-static void __attribute__((unused)) check_lambda_expr(Parser *p) {
+static void check_lambda_expr(Parser *p) {
     check_token(p, TOK_LPAREN, "Expected '(' for lambda expression");
     check_param_list(p);
     check_token(p, TOK_RPAREN, "Expected ')' after lambda parameters");
@@ -602,11 +675,30 @@ int parse(Scanner *scanner) {
     Parser p;
     p.scanner = scanner;
     p.current_token.attribute.string_val = NULL;
+    p.lookahead_count = 0;
+    for (int i = 0; i < LOOKAHEAD_MAX; i++) {
+        p.lookahead_buf[i].attribute.string_val = NULL;
+    }
     next_token(&p);
 
     check_prologue(&p);
     check_top_level_list(&p);
     check_token(&p, TOK_EOF, "Expected EOF at the end of the program");
+
+    if (p.current_token.type == TOK_ID ||
+        p.current_token.type == TOK_STRING_LIT ||
+        p.current_token.type == TOK_INTERP_RAW) {
+        free(p.current_token.attribute.string_val);
+        p.current_token.attribute.string_val = NULL;
+    }
+    for (int i = 0; i < p.lookahead_count; i++) {
+        if (p.lookahead_buf[i].type == TOK_ID ||
+            p.lookahead_buf[i].type == TOK_STRING_LIT ||
+            p.lookahead_buf[i].type == TOK_INTERP_RAW) {
+            free(p.lookahead_buf[i].attribute.string_val);
+            p.lookahead_buf[i].attribute.string_val = NULL;
+        }
+    }
 
     return 0;
 }
