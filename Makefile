@@ -17,7 +17,7 @@ SRCS = src/main.c \
 TARGET = ifj26_compiler
 
 #Phony targets to avoid conflicts with files of the same name 
-.PHONY: all build clean check build-check test
+.PHONY: all build clean check build-check test test-scanner test-parser
 
 #Default target
 all: build
@@ -26,15 +26,24 @@ all: build
 build:
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET)
 
+#Run all unit tests
+test: test-scanner test-parser
+
 #Run unit tests for scanner
-test:
+test-scanner:
 	$(CC) $(CFLAGS) tests/scanner/test_scanner.c src/scanner.c -o tests/scanner/test_scanner
 	./tests/scanner/test_scanner
 	rm -f tests/scanner/test_scanner
 
+#Run unit tests for parser
+test-parser:
+	$(CC) $(CFLAGS) tests/parser/test_parser.c src/parser.c src/scanner.c src/expr_parser.c src/error.c -o tests/parser/test_parser
+	./tests/parser/test_parser
+	rm -f tests/parser/test_parser
+
 #Remove the generated executable
 clean:
-	rm -f $(TARGET) tests/scanner/test_scanner
+	rm -f $(TARGET) tests/scanner/test_scanner tests/parser/test_parser
 
 #Check code formatting and run static analysis
 check:
