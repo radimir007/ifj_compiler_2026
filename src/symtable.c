@@ -212,9 +212,3 @@ void symtable_free(Symtable* table) {
     symtable_dispose(table);
     free(table);
 }
-
-int main() {
-    Symtable* table = (Symtable*)xmalloc(sizeof(Symtable));
-    init_symtable(table);
-    return 0;
-}
