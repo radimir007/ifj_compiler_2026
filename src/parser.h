@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include "ast.h"
 #include "scanner.h"
 #include "token.h"
 
@@ -24,7 +25,7 @@ typedef struct {
 } Parser;
 
 
-int parse(Scanner *scanner);
+ASTNode* parse(Scanner *scanner);
 void next_token(Parser *p);
 void check_call_or_tail(Parser *p);
 #endif // PARSER_H
