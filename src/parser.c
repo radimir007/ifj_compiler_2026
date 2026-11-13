@@ -2,17 +2,32 @@
  * Project: Implementace překladače imperativního jazyka IFJ26
  * 
  * @file parser.c
- * @brief Recursive descent syntax analyzer (LL parser)
+ * @brief Recursive descent syntax analyzer (LL parser) with AST construction
  * 
- * @author Markus Sedmák (xsedmam00)
+ * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
  */
 
 #include "parser.h"
+#include "ast.h"
+#include "utils.h"
+#include "expr_parser.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "expr_parser.h"
+
+/**
+ * @brief Helper to safely duplicate string onto heap before next_token() frees it
+ */
+static char* copy_string(const char* src) {
+    if (src == NULL) {
+        return NULL;
+    }
+    size_t len = strlen(src) + 1;
+    char* dst = (char*)xmalloc(len);
+    memcpy(dst, src, len);
+    return dst;
+}
 
 /**
  * @brief Prints syntax error and exits with code 2
@@ -80,66 +95,120 @@ static void check_prologue(Parser* p) {
 }
 
 /**
+ * @brief Allocates a new Type node
+ */
+static Type* new_type(TypeKind kind) {
+    Type* t = (Type*)xmalloc(sizeof(Type));
+    memset(t, 0, sizeof(Type));
+    t->kind = kind;
+    return t;
+}
+
+/**
  * @brief Rules 58 to 63: Parses data types (Int, Double, String, Unit, Boolean, or function)
  * 
  * @param p Pointer to parser
+ * @return Allocated Type structure
  */
-static void check_type(Parser *p) {
+static Type* parse_type(Parser *p) {
     // Basic types (Rules 58 to 62)
-    if (p->current_token.type == TOK_INT ||
-        p->current_token.type == TOK_DOUBLE ||
-        p->current_token.type == TOK_STRING ||
-        p->current_token.type == TOK_UNIT ||
-        p->current_token.type == TOK_BOOLEAN) {
+    if (p->current_token.type == TOK_INT) {
         next_token(p);
-        return;
+        return new_type(TYPE_INT);
+    }
+    if (p->current_token.type == TOK_DOUBLE) {
+        next_token(p);
+        return new_type(TYPE_DOUBLE);
+    }
+    if (p->current_token.type == TOK_STRING) {
+        next_token(p);
+        return new_type(TYPE_STRING);
+    }
+    if (p->current_token.type == TOK_UNIT) {
+        next_token(p);
+        return new_type(TYPE_UNIT);
+    }
+    if (p->current_token.type == TOK_BOOLEAN) {
+        next_token(p);
+        return new_type(TYPE_BOOL);
     }
 
     // Rule 63: Function type for LAMBDAS: (T1, T2) => R
     if (p->current_token.type == TOK_LPAREN) {
         next_token(p);
 
+        Type* func_type = new_type(TYPE_FUNC);
+        func_type->param_count = 0;
+        func_type->param_types = NULL;
+
         if (p->current_token.type != TOK_RPAREN) {
-            check_type(p);
+            Type* first_param = parse_type(p);
+            func_type->param_types = (Type**)xrealloc(func_type->param_types, sizeof(Type*) * (func_type->param_count + 1));
+            func_type->param_types[func_type->param_count++] = first_param;
+
             while (p->current_token.type == TOK_COMMA) {
                 next_token(p);
-                check_type(p);
+                Type* next_param = parse_type(p);
+                func_type->param_types = (Type**)xrealloc(func_type->param_types, sizeof(Type*) * (func_type->param_count + 1));
+                func_type->param_types[func_type->param_count++] = next_param;
             }
         }
         
         check_token(p, TOK_RPAREN, "Expected ')' in function type");
         check_token(p, TOK_ARROW, "Expected '=>' in function type");
-        check_type(p);
-        return;
+        func_type->return_type = parse_type(p);
+        return func_type;
     }
 
     parsing_error("Expected valid data type (Int, Double, String, Unit, Boolean, or function type)", p);
+    return NULL;
 }
 
 /**
  * @brief Rule 51: Parses parameter: id : type
  * 
  * @param p Pointer to parser
+ * @param out_name Output parameter name
+ * @param out_type Output parameter type
  */
-static void check_param(Parser *p) {
-    check_token(p, TOK_ID, "Expected parameter name");
+static void parse_param(Parser *p, char** out_name, Type** out_type) {
+    if (p->current_token.type != TOK_ID) {
+        parsing_error("Expected parameter name", p);
+    }
+    *out_name = copy_string(p->current_token.attribute.string_val);
+    next_token(p);
+
     check_token(p, TOK_COLON, "Expected ':' after parameter name");
-    check_type(p);
+    *out_type = parse_type(p);
 }
 
 /**
  * @brief Rules 49, 50, 52, 53: Parses parameters: (param, param, ...)
  * 
  * @param p Pointer to parser
+ * @return Populated ParamList structure
  */
-static void check_param_list(Parser *p) {
+static ParamList parse_param_list(Parser *p) {
+    ParamList list;
+    list.param_count = 0;
+    list.param_types = NULL;
+    list.param_names = NULL;
+
     // Rule 50: Empty parameter list: ()
     if (p->current_token.type == TOK_RPAREN) {
-        return;
+        return list;
     }
 
     // Rule 49: First parameter
-    check_param(p);
+    char* name = NULL;
+    Type* type = NULL;
+    parse_param(p, &name, &type);
+
+    list.param_names = (char**)xrealloc(list.param_names, sizeof(char*) * (list.param_count + 1));
+    list.param_types = (Type**)xrealloc(list.param_types, sizeof(Type*) * (list.param_count + 1));
+    list.param_names[list.param_count] = name;
+    list.param_types[list.param_count] = type;
+    list.param_count++;
 
     // Rules 52 and 53: Next parameters separated by comma
     while (p->current_token.type == TOK_COMMA) {
@@ -150,21 +219,39 @@ static void check_param_list(Parser *p) {
             break;
         }
 
-        check_param(p);
+        parse_param(p, &name, &type);
+        list.param_names = (char**)xrealloc(list.param_names, sizeof(char*) * (list.param_count + 1));
+        list.param_types = (Type**)xrealloc(list.param_types, sizeof(Type*) * (list.param_count + 1));
+        list.param_names[list.param_count] = name;
+        list.param_types[list.param_count] = type;
+        list.param_count++;
     }
+
+    return list;
 }
 
 /**
- * @brief Rules 10 and 11: Parses parameter lists for functions
+ * @brief Rules 10 and 11: Parses parameter lists for functions (PARAMLISTS)
  * 
  * @param p Pointer to parser
+ * @param out_list_count Output count of parameter lists
+ * @return Array of ParamList structures (NULL if 0 lists)
  */
-static void check_func_params(Parser *p) {
+static ParamList* parse_func_params(Parser *p, int* out_list_count) {
+    ParamList* lists = NULL;
+    int count = 0;
+
     while (p->current_token.type == TOK_LPAREN) {
         next_token(p);
-        check_param_list(p);
+        ParamList single_list = parse_param_list(p);
         check_token(p, TOK_RPAREN, "Expected ')' after parameters");
+
+        lists = (ParamList*)xrealloc(lists, sizeof(ParamList) * (count + 1));
+        lists[count++] = single_list;
     }
+
+    *out_list_count = count;
+    return lists;
 }
 
 /**
@@ -172,65 +259,74 @@ static void check_func_params(Parser *p) {
  * 
  * @param p Pointer to parser
  */
-static void check_newline_or_skip(Parser *p) {
+static void skip_optional_newline(Parser *p) {
     if (p->current_token.type == TOK_NEWLINE) {
         next_token(p);
     }
 }
 
 /**
- * @brief Rules 45 and 46: Parses optional return type (: type)
+ * @brief Rules 45 and 46: Parses optional return/variable type (: type)
  * 
  * @param p Pointer to parser
+ * @return Type* if present, otherwise NULL
  */
-static void check_return_type(Parser *p) {
+static Type* parse_optional_type(Parser *p) {
     if (p->current_token.type == TOK_COLON) {
         next_token(p);
-        check_type(p);
+        return parse_type(p);
     }
+    return NULL;
 }
 
-/**
- * @brief Calls expression parser
- * 
- * @param p Pointer to parser
- */
-static void check_expr(Parser *p) {
-    parse_expr(p);
-}
-
-static void check_block(Parser *p);
-static void check_else_part(Parser *p);
+static ASTNode* parse_block(Parser *p);
+static ASTNode* parse_else_part(Parser *p);
 
 /**
  * @brief Rule 17: Parses variable definition (val or var)
  * 
  * @param p Pointer to parser
+ * @return AST_VAR_DECL node
  */
-static void check_var_def(Parser *p) {
+static ASTNode* parse_var_def(Parser *p) {
+    int line = p->current_token.line;
+    bool is_mutable = (p->current_token.type == TOK_VAR);
+    next_token(p); // consume 'val' or 'var'
+
+    if (p->current_token.type != TOK_ID) {
+        parsing_error("Expected variable name after 'val' or 'var'", p);
+    }
+    char* var_name = copy_string(p->current_token.attribute.string_val);
     next_token(p);
-    check_token(p, TOK_ID, "Expected variable name after 'val' or 'var'");
-    check_return_type(p);
+
+    Type* decl_type = parse_optional_type(p);
     check_token(p, TOK_ASSIGN, "Expected '=' in variable definition");
-    check_expr(p);
+    ASTNode* init_expr = parse_expr(p);
+
+    return ast_new_var_decl(var_name, is_mutable, decl_type, init_expr, line);
 }
 
 /**
  * @brief Rules 26 and 27: Parses else-if or else block
  * 
  * @param p Pointer to parser
+ * @param line Line number of 'else' token
+ * @return AST_IF (for else-if) or AST_BLOCK (for else)
  */
-static void check_else_continue(Parser *p) {
+static ASTNode* parse_else_continue(Parser *p, int line) {
     if (p->current_token.type == TOK_IF) {
+        int elif_line = p->current_token.line;
         next_token(p);
-        check_expr(p);
+        ASTNode* cond = parse_expr(p);
         check_token(p, TOK_THEN, "Expected 'then' after 'if' condition in else-if"); 
         check_token(p, TOK_NEWLINE, "Expected newline after 'then' in else-if");
-        check_block(p);
-        check_else_part(p);
+        ASTNode* then_br = parse_block(p);
+        ASTNode* else_br = parse_else_part(p);
+        return ast_new_if(cond, then_br, else_br, elif_line);
     } else {
+        (void)line;
         check_token(p, TOK_NEWLINE, "Expected newline after 'else'");
-        check_block(p);
+        return parse_block(p);
     }
 }
 
@@ -238,111 +334,157 @@ static void check_else_continue(Parser *p) {
  * @brief Rules 24 and 25: Parses optional else branch
  * 
  * @param p Pointer to parser
+ * @return AST_IF, AST_BLOCK, or NULL
  */
-static void check_else_part(Parser *p) {
+static ASTNode* parse_else_part(Parser *p) {
     if (p->current_token.type == TOK_ELSE) {
+        int line = p->current_token.line;
         next_token(p);
-        check_else_continue(p);
+        return parse_else_continue(p, line);
     }
+    return NULL;
 }
 
 /**
  * @brief Rule 18: Parses if-then-else statement
  * 
  * @param p Pointer to parser
+ * @return AST_IF node
  */
-static void check_if_stat(Parser *p) {
-    next_token(p);
-    check_expr(p);
+static ASTNode* parse_if_stat(Parser *p) {
+    int line = p->current_token.line;
+    next_token(p); // consume 'if'
+    ASTNode* cond = parse_expr(p);
     check_token(p, TOK_THEN, "Expected 'then' after 'if' condition");
     check_token(p, TOK_NEWLINE, "Expected newline after 'then'");
-    check_block(p);
-    check_else_part(p);
+    ASTNode* then_br = parse_block(p);
+    ASTNode* else_br = parse_else_part(p);
+    return ast_new_if(cond, then_br, else_br, line);
 }
 
 /**
  * @brief Rule 19: Parses while loop
  * 
  * @param p Pointer to parser
+ * @return AST_WHILE node
  */
-static void check_while_stat(Parser *p) {
+static ASTNode* parse_while_stat(Parser *p) {
+    int line = p->current_token.line;
     check_token(p, TOK_WHILE, "Expected 'while' for while loop");
-    check_expr(p);
+    ASTNode* cond = parse_expr(p);
     check_token(p, TOK_DO, "Expected 'do' after 'while' condition");
     check_token(p, TOK_NEWLINE, "Expected newline after 'do'");
-    check_block(p);
+    ASTNode* body = parse_block(p);
+    return ast_new_while(cond, body, line);
 }
 
 /**
  * @brief Rule 23: Parses optional return expression
  * 
  * @param p Pointer to parser
+ * @return ASTNode* expression or NULL
  */
-static void check_opt_expr(Parser *p) {
-    if (p->current_token.type != TOK_NEWLINE && p->current_token.type != TOK_DEDENT && p->current_token.type != TOK_SEMICOLON && p->current_token.type != TOK_EOF) {
-        check_expr(p);
+static ASTNode* parse_opt_expr(Parser *p) {
+    if (p->current_token.type != TOK_NEWLINE &&
+        p->current_token.type != TOK_DEDENT &&
+        p->current_token.type != TOK_SEMICOLON &&
+        p->current_token.type != TOK_EOF) {
+        return parse_expr(p);
     }
+    return NULL;
 }
 
 /**
  * @brief Rules 56 and 57: Parses next argument after comma
- * 
- * @param p Pointer to parser
  */
-static void check_arg_next(Parser *p) {
+static void parse_arg_next(Parser *p, ASTNode*** args, int* arg_count) {
     if (p->current_token.type == TOK_COMMA) {
         next_token(p);
-        check_expr(p);
-        check_arg_next(p);
+        ASTNode* arg = parse_expr(p);
+        *args = (ASTNode**)xrealloc(*args, sizeof(ASTNode*) * (*arg_count + 1));
+        (*args)[(*arg_count)++] = arg;
+        parse_arg_next(p, args, arg_count);
     }
-    // Rule 57: Epsilon (no comma, end of arguments)
 }
 
 /**
- * @brief Rules 54 and 55: Parses argument list
- * 
- * @param p Pointer to parser
+ * @brief Rules 54 and 55: Parses argument list inside parentheses
  */
-static void check_arg_list(Parser *p) {
+static void parse_arg_list(Parser *p, ASTNode*** out_args, int* out_arg_count) {
+    *out_args = NULL;
+    *out_arg_count = 0;
+
     // Rule 55: Empty argument list: ()
     if (p->current_token.type == TOK_RPAREN) {
         return;
     }
 
     // Rule 54: First argument followed by next arguments
-    check_expr(p);
-    check_arg_next(p);
+    ASTNode* first_arg = parse_expr(p);
+    *out_args = (ASTNode**)xrealloc(*out_args, sizeof(ASTNode*) * (*out_arg_count + 1));
+    (*out_args)[(*out_arg_count)++] = first_arg;
+    parse_arg_next(p, out_args, out_arg_count);
 }
 
 /**
- * @brief Parses function call arguments or dot calls: (args) or .id
+ * @brief Parses function call arguments or chained dot calls: (args)(args)... or .id(args)...
  * 
  * @param p Pointer to parser
+ * @param current_node Current AST node (initially AST_IDENT with base_name)
+ * @return Resulting AST_IDENT, AST_CALL, or AST_METHOD_CALL node
  */
-void check_call_or_tail(Parser *p) {
+ASTNode* parse_call_or_tail(Parser *p, ASTNode* current_node) {
     if (p->current_token.type == TOK_LPAREN) {
-        next_token(p);
-        check_arg_list(p);
+        // Convert initial AST_IDENT to AST_CALL on the first '('
+        if (current_node->kind == AST_IDENT) {
+            char* name = current_node->data.ident.name;
+            int line = current_node->line;
+            free(current_node); // free only wrapper, ownership of 'name' moves to AST_CALL
+            current_node = ast_new_call(name, line);
+        }
+
+        next_token(p); // consume '('
+        ASTNode** args = NULL;
+        int arg_count = 0;
+        parse_arg_list(p, &args, &arg_count);
         check_token(p, TOK_RPAREN, "Expected ')' after function call arguments");
-        check_call_or_tail(p);
+
+        ast_call_add_arglist(current_node, args, arg_count);
+        return parse_call_or_tail(p, current_node);
+
     } else if (p->current_token.type == TOK_DOT) {
+        int line = p->current_token.line;
+        next_token(p); // consume '.'
+
+        if (p->current_token.type != TOK_ID) {
+            parsing_error("Expected identifier after '.'", p);
+        }
+        char* method_name = copy_string(p->current_token.attribute.string_val);
         next_token(p);
-        check_token(p, TOK_ID, "Expected identifier after '.'");
-        check_call_or_tail(p);
+
+        ASTNode* method_node = ast_new_method_call(current_node, method_name, line);
+        return parse_call_or_tail(p, method_node);
     }
+
+    return current_node;
 }
 
 /**
- * @brief Rule 22: Parses statement starting with an identifier (assignment or function call)
+ * @brief Rule 22: Parses statement starting with an identifier (assignment or function/method call)
  * 
  * @param p Pointer to parser
+ * @param id_name Duplicated identifier name
+ * @param line Line number of identifier
+ * @return AST_ASSIGN, AST_CALL, AST_METHOD_CALL, or AST_IDENT
  */
-static void check_id_continue(Parser *p) {
+static ASTNode* parse_id_continue(Parser *p, char* id_name, int line) {
     if (p->current_token.type == TOK_ASSIGN) {
         next_token(p);
-        check_expr(p);
+        ASTNode* val_expr = parse_expr(p);
+        return ast_new_assign(id_name, val_expr, line);
     } else {
-        check_call_or_tail(p); 
+        ASTNode* base_ident = ast_new_ident(id_name, line);
+        return parse_call_or_tail(p, base_ident);
     }
 }
 
@@ -350,50 +492,50 @@ static void check_id_continue(Parser *p) {
  * @brief Rules 17 to 23: Parses a single statement in a block
  * 
  * @param p Pointer to parser
+ * @return ASTNode* statement, or NULL for empty lines / semicolons
  */
-static void check_statement(Parser *p) {
+static ASTNode* parse_statement(Parser *p) {
     // Rule 21: Empty newline inside a block
     if (p->current_token.type == TOK_NEWLINE) {
         next_token(p);
-        return;
+        return NULL;
     }
 
     // Semicolon statement separator
     if (p->current_token.type == TOK_SEMICOLON) {
         next_token(p);
-        return;
+        return NULL;
     }
 
     // Rule 17: Variable definition (val or var)
     if (p->current_token.type == TOK_VAL || p->current_token.type == TOK_VAR) {
-        check_var_def(p);
-        return;
+        return parse_var_def(p);
     }
 
     // Rule 23: Return statement
     if (p->current_token.type == TOK_RETURN) {
+        int line = p->current_token.line;
         next_token(p);
-        check_opt_expr(p);
-        return;
+        ASTNode* ret_expr = parse_opt_expr(p);
+        return ast_new_return(ret_expr, line);
     }
 
     // Rule 19: While loop
     if (p->current_token.type == TOK_WHILE) {
-        check_while_stat(p);
-        return;
+        return parse_while_stat(p);
     }
 
     // Rule 18: If-then-else branch
     if (p->current_token.type == TOK_IF) {
-        check_if_stat(p);
-        return;
+        return parse_if_stat(p);
     }
 
     // Rule 22: Assignment or function call starting with an identifier
     if (p->current_token.type == TOK_ID) {
+        int line = p->current_token.line;
+        char* id_name = copy_string(p->current_token.attribute.string_val);
         next_token(p);
-        check_id_continue(p);
-        return;
+        return parse_id_continue(p, id_name, line);
     }
 
     // Rule 20: Standalone expression as a statement (literal or parentheses)
@@ -404,21 +546,25 @@ static void check_statement(Parser *p) {
         p->current_token.type == TOK_FALSE ||
         p->current_token.type == TOK_UNIT_LIT ||
         p->current_token.type == TOK_LPAREN) {
-        check_expr(p);
-        return;
+        return parse_expr(p);
     }
 
     parsing_error("Unexpected token in statement", p);
+    return NULL;
 }
 
 /**
  * @brief Parses statements in a block until dedent or EOF
  * 
  * @param p Pointer to parser
+ * @param block Target AST_BLOCK node
  */
-static void check_stat_list(Parser *p) {
+static void parse_stat_list(Parser *p, ASTNode* block) {
     while (p->current_token.type != TOK_DEDENT && p->current_token.type != TOK_EOF) {
-        check_statement(p);
+        ASTNode* stmt = parse_statement(p);
+        if (stmt != NULL) {
+            ast_block_add(block, stmt);
+        }
     }
 }
 
@@ -426,24 +572,34 @@ static void check_stat_list(Parser *p) {
  * @brief Parses indented block: INDENT statements DEDENT
  * 
  * @param p Pointer to parser
+ * @return AST_BLOCK node
  */
-static void check_block(Parser *p) {
-    check_token(p, TOK_INDENT, "Expected indented block after function header");
-    check_statement(p);
-    check_stat_list(p);
+static ASTNode* parse_block(Parser *p) {
+    int line = p->current_token.line;
+    check_token(p, TOK_INDENT, "Expected indented block after header");
+
+    ASTNode* block = ast_new_block(line);
+    ASTNode* first_stmt = parse_statement(p);
+    if (first_stmt != NULL) {
+        ast_block_add(block, first_stmt);
+    }
+    parse_stat_list(p, block);
+
     check_token(p, TOK_DEDENT, "Expected dedent after block");
+    return block;
 }
 
 /**
  * @brief Rules 12 and 13: Parses function body (block or expression)
  * 
  * @param p Pointer to parser
+ * @return AST_BLOCK or expression ASTNode*
  */
-static void check_func_body(Parser *p) {
+static ASTNode* parse_func_body(Parser *p) {
     if (p->current_token.type == TOK_INDENT) {
-        check_block(p);
+        return parse_block(p);
     } else {
-        check_expr(p);
+        return parse_expr(p);
     }
 }
 
@@ -451,23 +607,37 @@ static void check_func_body(Parser *p) {
  * @brief Rule 9: Parses function definition
  * 
  * @param p Pointer to parser
+ * @param is_main True if preceded by @main
+ * @return AST_FUNC_DEF node
  */
-static void check_func_def(Parser *p) {
+static ASTNode* parse_func_def(Parser *p, bool is_main) {
+    int line = p->current_token.line;
     check_token(p, TOK_DEF, "Expected 'def'");
-    check_token(p, TOK_ID, "Expected function name after 'def'");
-    check_func_params(p);
-    check_return_type(p);
+
+    if (p->current_token.type != TOK_ID) {
+        parsing_error("Expected function name after 'def'", p);
+    }
+    char* func_name = copy_string(p->current_token.attribute.string_val);
+    next_token(p);
+
+    int list_count = 0;
+    ParamList* param_lists = parse_func_params(p, &list_count);
+    Type* ret_type = parse_optional_type(p);
+
     check_token(p, TOK_ASSIGN, "Expected '=' after function header");
-    check_newline_or_skip(p);
-    check_func_body(p);
+    skip_optional_newline(p);
+    ASTNode* body = parse_func_body(p);
+
+    return ast_new_func_def(func_name, is_main, ret_type, list_count, param_lists, body, line);
 }
 
 /**
  * @brief Rules 42 to 44: Parses functions inside extension block
  * 
  * @param p Pointer to parser
+ * @param ext_block Target AST_EXT_BLOCK node
  */
-static void check_ext_func_list(Parser *p) {
+static void parse_ext_func_list(Parser *p, ASTNode* ext_block) {
     // Rule 44: End of indented block
     if (p->current_token.type == TOK_DEDENT || p->current_token.type == TOK_EOF) {
         return;
@@ -475,27 +645,30 @@ static void check_ext_func_list(Parser *p) {
     // Rule 43: Skip empty lines inside extension block
     if (p->current_token.type == TOK_NEWLINE) {
         next_token(p);
-        check_ext_func_list(p);
+        parse_ext_func_list(p, ext_block);
         return;
     }
     // Rule 42: Function definition followed by next functions
-    check_func_def(p);
-    check_ext_func_list(p);
+    ASTNode* method = parse_func_def(p, false);
+    ast_block_add(ext_block, method);
+    parse_ext_func_list(p, ext_block);
 }
 
 /**
  * @brief Rules 39 and 40: Parses extension body
  * 
  * @param p Pointer to parser
+ * @param ext_block Target AST_EXT_BLOCK node
  */
-static void check_ext_body(Parser *p) {
+static void parse_ext_body(Parser *p, ASTNode* ext_block) {
     if (p->current_token.type == TOK_NEWLINE) {
         next_token(p);
         check_token(p, TOK_INDENT, "Expected indent before extension function definition");
-        check_ext_func_list(p);
+        parse_ext_func_list(p, ext_block);
         check_token(p, TOK_DEDENT, "Expected dedent after extension function list");
     } else {
-        check_func_def(p);
+        ASTNode* single_method = parse_func_def(p, false);
+        ast_block_add(ext_block, single_method);
     }
 }
 
@@ -503,27 +676,39 @@ static void check_ext_body(Parser *p) {
  * @brief Rules 37 and 38: Parses extension definition: extension (id: type) ext_body
  * 
  * @param p Pointer to parser
+ * @return AST_EXT_BLOCK node
  */
-static void check_extension_def(Parser *p) {
+static ASTNode* parse_extension_def(Parser *p) {
+    int line = p->current_token.line;
     check_token(p, TOK_EXTENSION, "Expected 'extension'");
     check_token(p, TOK_LPAREN, "Expected '(' after 'extension'");
-    check_token(p, TOK_ID, "Expected type name after '(' in extension");
-    check_token(p, TOK_COLON, "Expected ':' after type name in extension");
-    check_type(p);
-    check_token(p, TOK_RPAREN, "Expected ')' after type name in extension");
-    check_ext_body(p);
+
+    if (p->current_token.type != TOK_ID) {
+        parsing_error("Expected receiver name after '(' in extension", p);
+    }
+    char* receiver_name = copy_string(p->current_token.attribute.string_val);
+    next_token(p);
+
+    check_token(p, TOK_COLON, "Expected ':' after receiver name in extension");
+    Type* receiver_type = parse_type(p);
+    check_token(p, TOK_RPAREN, "Expected ')' after receiver type in extension");
+
+    ASTNode* ext_block = ast_new_ext_block(receiver_name, receiver_type, line);
+    parse_ext_body(p, ext_block);
+    return ext_block;
 }
 
 /**
  * @brief Rules 5 to 8: Parses top-level item (@main, def, extension, newline)
  * 
  * @param p Pointer to parser
+ * @return AST_FUNC_DEF, AST_EXT_BLOCK, or NULL for empty lines
  */
-static void check_top_item(Parser *p) {
+static ASTNode* parse_top_item(Parser *p) {
     // Rule 8: Empty line
     if (p->current_token.type == TOK_NEWLINE) {
         next_token(p);
-        return;
+        return NULL;
     }
 
     // Rule 5: Entry point function marked with @main
@@ -535,34 +720,36 @@ static void check_top_item(Parser *p) {
             parsing_error("Expected 'main' after '@'", p);
         }
         
-        check_newline_or_skip(p);
-        check_func_def(p);
-        return;
+        skip_optional_newline(p);
+        return parse_func_def(p, true);
     }
 
     // Rule 6: Regular function definition starting with 'def'
     if (p->current_token.type == TOK_DEF) {
-        check_func_def(p);
-        return;
+        return parse_func_def(p, false);
     }
 
     // Rule 7: Extension definition starting with 'extension'
     if (p->current_token.type == TOK_EXTENSION) {
-        check_extension_def(p);
-        return;
+        return parse_extension_def(p);
     }
 
     parsing_error("Unexpected token at top level. Only functions or extensions are allowed", p);
+    return NULL;
 }
 
 /**
  * @brief Rules 3 and 4: Parses top-level items until EOF
  * 
  * @param p Pointer to parser
+ * @param program Root AST_PROGRAM node
  */
-static void check_top_level_list(Parser *p) {
+static void parse_top_level_list(Parser *p, ASTNode* program) {
     while (p->current_token.type != TOK_EOF) {
-        check_top_item(p);
+        ASTNode* item = parse_top_item(p);
+        if (item != NULL) {
+            ast_block_add(program, item);
+        }
     }
 }
 
@@ -570,43 +757,50 @@ static void check_top_level_list(Parser *p) {
  * @brief Parses lambda body
  * 
  * @param p Pointer to parser
+ * @return AST_BLOCK or expression ASTNode*
  */
-static void check_lambda_body(Parser *p) {
+ASTNode* parse_lambda_body(Parser *p) {
     if (p->current_token.type == TOK_INDENT) {
-        check_block(p);
+        return parse_block(p);
     } else {
-        check_expr(p);
+        return parse_expr(p);
     }
 }
 
 /**
- * @brief Parses lambda expression: (params) => body
+ * @brief Parses lambda expression: (params) => body (callable from expr_parser.c)
  * 
  * @param p Pointer to parser
+ * @return AST_LAMBDA node
  */
-static void __attribute__((unused)) check_lambda_expr(Parser *p) {
+ASTNode* parse_lambda_expr(Parser *p) {
+    int line = p->current_token.line;
     check_token(p, TOK_LPAREN, "Expected '(' for lambda expression");
-    check_param_list(p);
+    ParamList params = parse_param_list(p);
     check_token(p, TOK_RPAREN, "Expected ')' after lambda parameters");
     check_token(p, TOK_ARROW, "Expected '=>' in lambda expression");
-    check_lambda_body(p);
+    ASTNode* body = parse_lambda_body(p);
+    return ast_new_lambda(params, body, line);
 }
 
 /**
  * @brief Main function for parser
  * 
  * @param scanner Initialized scanner instance
- * @return 0 on success (exits with code 2 on syntax error)
+ * @return Root AST_PROGRAM node on success (exits with code 2 on syntax error)
  */
-int parse(Scanner *scanner) {
+ASTNode* parse(Scanner *scanner) {
     Parser p;
     p.scanner = scanner;
     p.current_token.attribute.string_val = NULL;
     next_token(&p);
 
     check_prologue(&p);
-    check_top_level_list(&p);
+
+    ASTNode* program = ast_new_program(p.current_token.line);
+    parse_top_level_list(&p, program);
+
     check_token(&p, TOK_EOF, "Expected EOF at the end of the program");
 
-    return 0;
+    return program;
 }
