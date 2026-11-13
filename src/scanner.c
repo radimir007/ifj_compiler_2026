@@ -4,68 +4,10 @@
 #include <string.h>
 #include <ctype.h>
 #include "scanner.h"
+#include "utils.h"
 
 // Initial size of the dynamic buffer for storing lexemes
 #define INITIAL_BUFFER_CAPACITY 32
-
-//Internal helper functions
-
-/**
- * @brief Macro that prints a formatted error message to stderr and exits
- * 
- * Uses C99 variadic macros (__VA_ARGS__) to pass any number of arguments directly 
- */
-#define die(...) \
-    do { \
-        fprintf(stderr, "Fatal Error: "); \
-        fprintf(stderr, __VA_ARGS__); \
-        fprintf(stderr, "\n"); \
-        exit(EXIT_FAILURE); \
-    } while(0)
-
-/**
- * @brief Macro for internal compiler errors (exits with code 99)
- */
-#define die_internal(...) \
-    do { \
-        fprintf(stderr, "Internal Error: "); \
-        fprintf(stderr, __VA_ARGS__); \
-        fprintf(stderr, "\n"); \
-        exit(99); \
-    } while(0)
-
-/**
- * @brief Macro to safely free memory and set the dangling pointer to NULL
- */
-#define xfree(ptr) do { \
-    if ((ptr) != NULL) { \
-        free(ptr); \
-        (ptr) = NULL; \
-    } \
-} while(0)
-
-/**
- * @brief Allocates memory safely, aborts the program if allocation fails
- * 
- */
-static void *xmalloc(size_t size) {
-    void *ptr = malloc(size);
-    if (!ptr && size > 0) {
-        die_internal("Memory allocation failed (xmalloc for %zu bytes).", size);
-    }
-    return ptr;
-}
-
-/**
- * @brief Reallocates memory safely, aborts the program if reallocation fails
- */
-static void *xrealloc(void *ptr, size_t size) {
-    void *new_ptr = realloc(ptr, size);
-    if (!new_ptr && size > 0) {
-        die_internal("Memory reallocation failed (xrealloc for %zu bytes).", size);
-    }
-    return new_ptr;
-}
 
 /**
  * @brief Checks if a given string is a keyword
