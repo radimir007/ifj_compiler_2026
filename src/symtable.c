@@ -56,7 +56,7 @@ static void resize_table(Symtable* table) {
     }
 
     // Free old slots
-    free(old_slots);
+    xfree(old_slots);
 }
 
 static void type_free(Type* type) {
@@ -70,12 +70,12 @@ static void type_free(Type* type) {
             for (int i = 0; i < type->param_count; i++) {
                 type_free(type->param_types[i]);
             }
-            free(type->param_types);
+            xfree(type->param_types);
         }
         type_free(type->return_type);
     }
 
-    free(type);
+    xfree(type);
 }
 
 static void function_info_free(FunctionInfo* info) {
@@ -84,7 +84,7 @@ static void function_info_free(FunctionInfo* info) {
     }
 
     type_free(info->return_type);
-    free(info->codegen_label);
+    xfree(info->codegen_label);
 
     if (info->param_lists != NULL) {
         for (int i = 0; i < info->list_count; i++) {
@@ -94,16 +94,16 @@ static void function_info_free(FunctionInfo* info) {
                     type_free(list->param_types[j]);
                 }
                 if (list->param_names != NULL) {
-                    free(list->param_names[j]);
+                    xfree(list->param_names[j]);
                 }
             }
-            free(list->param_types);
-            free(list->param_names);
+            xfree(list->param_types);
+            xfree(list->param_names);
         }
-        free(info->param_lists);
+        xfree(info->param_lists);
     }
 
-    free(info);
+    xfree(info);
 }
 
 static void symbol_free(Symbol* symbol) {
@@ -113,7 +113,7 @@ static void symbol_free(Symbol* symbol) {
 
     type_free(symbol->type);
     type_free(symbol->receiver_type);
-    free(symbol->codegen_name);
+    xfree(symbol->codegen_name);
     function_info_free(symbol->function_info);
 
     free(symbol);
@@ -192,11 +192,11 @@ void symtable_dispose(Symtable* table) {
     if (table->slots != NULL) {
         for (int i = 0; i < table->size; i++) {
             if (table->slots[i].state == OCCUPIED) {
-                free(table->slots[i].value);
+                xfree(table->slots[i].value);
                 symbol_free(table->slots[i].symbol);
             }
         }
-        free(table->slots);
+        xfree(table->slots);
         table->slots = NULL;
     }
 
@@ -210,5 +210,5 @@ void symtable_free(Symtable* table) {
     }
     
     symtable_dispose(table);
-    free(table);
+    xfree(table);
 }

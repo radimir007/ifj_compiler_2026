@@ -10,7 +10,6 @@
 #include "ast.h"
 #include "utils.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 static ASTNode* ast_new_node(ASTNodeKind kind, int line) {
@@ -30,11 +29,11 @@ static void ast_type_free(Type* type) {
             for (int i = 0; i < type->param_count; i++) {
                 ast_type_free(type->param_types[i]);
             }
-            free(type->param_types);
+            xfree(type->param_types);
         }
         ast_type_free(type->return_type);
     }
-    free(type);
+    xfree(type);
 }
 
 static void ast_param_list_free(ParamList* list) {
@@ -46,11 +45,11 @@ static void ast_param_list_free(ParamList* list) {
             ast_type_free(list->param_types[i]);
         }
         if (list->param_names != NULL) {
-            free(list->param_names[i]);
+            xfree(list->param_names[i]);
         }
     }
-    free(list->param_types);
-    free(list->param_names);
+    xfree(list->param_types);
+    xfree(list->param_names);
 }
 
 static void print_indent(int indent) {
@@ -260,31 +259,31 @@ void ast_free(ASTNode* node) {
             for (int i = 0; i < node->data.block.count; i++) {
                 ast_free(node->data.block.items[i]);
             }
-            free(node->data.block.items);
-            free(node->data.block.receiver_name);
+            xfree(node->data.block.items);
+            xfree(node->data.block.receiver_name);
             ast_type_free(node->data.block.receiver_type);
             break;
 
         case AST_FUNC_DEF:
-            free(node->data.func_def.name);
+            xfree(node->data.func_def.name);
             ast_type_free(node->data.func_def.return_type);
             if (node->data.func_def.param_lists != NULL) {
                 for (int i = 0; i < node->data.func_def.list_count; i++) {
                     ast_param_list_free(&node->data.func_def.param_lists[i]);
                 }
-                free(node->data.func_def.param_lists);
+                xfree(node->data.func_def.param_lists);
             }
             ast_free(node->data.func_def.body);
             break;
 
         case AST_VAR_DECL:
-            free(node->data.var_decl.name);
+            xfree(node->data.var_decl.name);
             ast_type_free(node->data.var_decl.declared_type);
             ast_free(node->data.var_decl.init_expr);
             break;
 
         case AST_ASSIGN:
-            free(node->data.assign.target_name);
+            xfree(node->data.assign.target_name);
             ast_free(node->data.assign.value_expr);
             break;
 
@@ -306,15 +305,15 @@ void ast_free(ASTNode* node) {
         case AST_CALL:
         case AST_METHOD_CALL:
             ast_free(node->data.call.receiver);
-            free(node->data.call.callee_name);
+            xfree(node->data.call.callee_name);
             if (node->data.call.arg_lists != NULL) {
                 for (int i = 0; i < node->data.call.call_list_count; i++) {
                     for (int j = 0; j < node->data.call.arg_lists[i].arg_count; j++) {
                         ast_free(node->data.call.arg_lists[i].args[j]);
                     }
-                    free(node->data.call.arg_lists[i].args);
+                    xfree(node->data.call.arg_lists[i].args);
                 }
-                free(node->data.call.arg_lists);
+                xfree(node->data.call.arg_lists);
             }
             break;
 
@@ -328,7 +327,7 @@ void ast_free(ASTNode* node) {
                 for (int i = 0; i < node->data.interp_str.part_count; i++) {
                     ast_free(node->data.interp_str.parts[i]);
                 }
-                free(node->data.interp_str.parts);
+                xfree(node->data.interp_str.parts);
             }
             break;
 
@@ -342,17 +341,17 @@ void ast_free(ASTNode* node) {
             break;
 
         case AST_IDENT:
-            free(node->data.ident.name);
+            xfree(node->data.ident.name);
             break;
 
         case AST_LITERAL:
             if (node->data.literal.lit_type == TYPE_STRING) {
-                free(node->data.literal.val.str_val);
+                xfree(node->data.literal.val.str_val);
             }
             break;
     }
 
-    free(node);
+    xfree(node);
 }
 
 
