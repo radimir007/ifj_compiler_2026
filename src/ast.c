@@ -250,8 +250,7 @@ void ast_free(ASTNode* node) {
         return;
     }
 
-    // node->symbol and node->inferred_type are owned by symtable,
-    // so they are not freed here to avoid double-free
+    // node->symbol is owned by symtable, so it is not freed here
     switch (node->kind) {
         case AST_PROGRAM:
         case AST_BLOCK:
@@ -351,6 +350,7 @@ void ast_free(ASTNode* node) {
             break;
     }
 
+    ast_type_free(node->inferred_type);
     xfree(node);
 }
 
