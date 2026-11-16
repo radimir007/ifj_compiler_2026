@@ -34,5 +34,6 @@ void check_token(Parser *p, TokenType expected, const char *err_msg);
 ASTNode* parse_call_or_tail(Parser *p, ASTNode* current_node);
 ASTNode* parse_lambda_body(Parser *p);
 ASTNode* parse_lambda_expr(Parser *p);
+ASTNode* parse_interp_body(Parser *p);
 
 #endif // PARSER_H

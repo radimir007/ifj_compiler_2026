@@ -207,8 +207,16 @@ static ASTNode* finish_lambda_from_first_param(Parser *p, char* first_param_name
     params.param_count = 1;
 
     while (p->current_token.type == TOK_COMMA) {
-        next_token(p);
-        if (p->current_token.type == TOK_RPAREN) break; // trailing comma
+        int comma_line = p->current_token.line;
+        next_token(p); // consume ','
+
+        // Trailing comma before ')' is only allowed if followed by a newline
+        if (p->current_token.type == TOK_RPAREN) {
+            if (p->current_token.line <= comma_line) {
+                expr_error("Trailing comma must be followed by a newline before ')'", p);
+            }
+            break;
+        }
 
         if (p->current_token.type != TOK_ID) expr_error("Expected parameter name in lambda", p);
         char* pname = copy_str(p->current_token.attribute.string_val);
@@ -736,15 +744,16 @@ ASTNode* parse_expr(Parser *p) {
                         ast_interp_add_part(interp_node, ident_node);
                         next_token(p);
                     } else if (p->current_token.type == TOK_LBRACE) {
-                        next_token(p);
-                        ASTNode* inner_expr = parse_expr(p);
-                        ast_interp_add_part(interp_node, inner_expr);
+                        next_token(p); // consume '{'
+                        ASTNode* inner_node = parse_interp_body(p);
+                        ast_interp_add_part(interp_node, inner_node);
+
                         if (p->current_token.type != TOK_RBRACE) {
                             ast_free(interp_node);
                             expr_stack_destroy(&stack);
                             expr_error("Expected '}' after expression in interpolated string", p);
                         }
-                        next_token(p);
+                        next_token(p); // consume '}'
                     } else {
                         ast_free(interp_node);
                         expr_stack_destroy(&stack);

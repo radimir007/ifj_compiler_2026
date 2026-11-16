@@ -518,25 +518,6 @@ ASTNode* parse_call_or_tail(Parser *p, ASTNode* current_node) {
 }
 
 /**
- * @brief Rule 22: Parses statement starting with an identifier (assignment or function/method call)
- * 
- * @param p Pointer to parser
- * @param id_name Duplicated identifier name
- * @param line Line number of identifier
- * @return AST_ASSIGN, AST_CALL, AST_METHOD_CALL, or AST_IDENT
- */
-static ASTNode* parse_id_continue(Parser *p, char* id_name, int line) {
-    if (p->current_token.type == TOK_ASSIGN) {
-        next_token(p);
-        ASTNode* val_expr = parse_expr(p);
-        return ast_new_assign(id_name, val_expr, line);
-    } else {
-        ASTNode* base_ident = ast_new_ident(id_name, line);
-        return parse_call_or_tail(p, base_ident);
-    }
-}
-
-/**
  * @brief Rules 17 to 23: Parses a single statement in a block
  * 
  * @param p Pointer to parser
@@ -578,12 +559,17 @@ static ASTNode* parse_statement(Parser *p) {
         return parse_if_stat(p);
     }
 
-    // Rule 22: Assignment or standalone expression starting with an identifier
+    // Rule 22 & 20: Assignment or standalone expression starting with an identifier
     if (p->current_token.type == TOK_ID) {
-        int line = p->current_token.line;
-        char* id_name = copy_string(p->current_token.attribute.string_val);
-        next_token(p);
-        return parse_id_continue(p, id_name, line);
+        if (peek_token(p).type == TOK_ASSIGN) {
+            int line = p->current_token.line;
+            char* id_name = copy_string(p->current_token.attribute.string_val);
+            next_token(p); // consume ID
+            next_token(p); // consume '='
+            ASTNode* val_expr = parse_expr(p);
+            return ast_new_assign(id_name, val_expr, line);
+        }
+        return parse_expr(p);
     }
 
     // Rule 20: Standalone expression as a statement (literal, parentheses, unary op, or interpolated string)
@@ -820,6 +806,55 @@ ASTNode* parse_lambda_body(Parser *p) {
     } else {
         return parse_expr(p);
     }
+}
+
+/**
+ * @brief Parses interpolated body (expression or indented block)
+ * 
+ * @param p Pointer to parser
+ * @return AST_BLOCK or expression ASTNode*
+ */
+ASTNode* parse_interp_body(Parser *p) {
+    int line = p->current_token.line;
+    while (p->current_token.type == TOK_NEWLINE ||
+           p->current_token.type == TOK_INDENT ||
+           p->current_token.type == TOK_DEDENT) {
+        next_token(p);
+    }
+
+    // If starting with statement keyword, parse after '}'
+    if (p->current_token.type == TOK_VAL ||
+        p->current_token.type == TOK_VAR ||
+        p->current_token.type == TOK_IF ||
+        p->current_token.type == TOK_WHILE ||
+        p->current_token.type == TOK_RETURN ||
+        (p->current_token.type == TOK_ID && peek_token(p).type == TOK_ASSIGN)) {
+        
+        ASTNode* block = ast_new_block(line);
+        while (p->current_token.type != TOK_RBRACE && p->current_token.type != TOK_EOF) {
+            if (p->current_token.type == TOK_NEWLINE ||
+                p->current_token.type == TOK_INDENT ||
+                p->current_token.type == TOK_DEDENT ||
+                p->current_token.type == TOK_SEMICOLON) {
+                next_token(p);
+                continue;
+            }
+            ASTNode* stmt = parse_statement(p);
+            if (stmt != NULL) {
+                ast_block_add(block, stmt);
+            }
+        }
+        return block;
+    }
+
+    // Otherwise it's a normal expression
+    ASTNode* expr = parse_expr(p);
+    while (p->current_token.type == TOK_NEWLINE ||
+           p->current_token.type == TOK_INDENT ||
+           p->current_token.type == TOK_DEDENT) {
+        next_token(p);
+    }
+    return expr;
 }
 
 /**
