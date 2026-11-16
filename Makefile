@@ -37,7 +37,7 @@ test-scanner:
 
 #Run unit tests for parser
 test-parser:
-	$(CC) $(CFLAGS) tests/parser/test_parser.c src/parser.c src/scanner.c src/expr_parser.c src/error.c -o tests/parser/test_parser
+	$(CC) $(CFLAGS) src/utils.c src/ast.c tests/parser/test_parser.c src/parser.c src/scanner.c src/expr_parser.c src/error.c -o tests/parser/test_parser
 	./tests/parser/test_parser
 	rm -f tests/parser/test_parser
 

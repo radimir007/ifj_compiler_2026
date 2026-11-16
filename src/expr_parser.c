@@ -7,6 +7,8 @@
  * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
  */
 
+ #define _POSIX_C_SOURCE 200809L
+
 #include "expr_parser.h"
 #include "parser.h"
 #include "token.h"
@@ -552,66 +554,6 @@ static void verify_and_combine(expr_stack_t *stack, Parser *p) {
     stack->items[marker_index].type = STACK_EXPR;
     stack->items[marker_index].node = result_node;
     stack->top = marker_index;
-}
-
-/**
- * @brief Parses the contents of an interpolation block: ${ expr } or ${ block }
- * 
- * Supports single expressions, multiline expressions, and blocks of statements
- * (including variable definitions, control flow, and expressions separated by newlines or semicolons).
- * 
- * @param p Pointer to parser
- */
-static void parse_interp_block_or_expr(Parser *p) {
-    // If empty right away: ${} -> error
-    if (p->current_token.type == TOK_RBRACE) {
-        expr_error("Expected expression or block in interpolated string", p);
-    }
-
-    // Skip leading newlines
-    while (p->current_token.type == TOK_NEWLINE) {
-        next_token(p);
-    }
-
-    // If empty after newlines: ${\n} -> error
-    if (p->current_token.type == TOK_RBRACE || p->current_token.type == TOK_EOF) {
-        expr_error("Expected expression or block in interpolated string", p);
-    }
-
-    bool has_indent = false;
-    if (p->current_token.type == TOK_INDENT) {
-        has_indent = true;
-        next_token(p);
-    }
-
-    // Skip any newlines after indent
-    while (p->current_token.type == TOK_NEWLINE) {
-        next_token(p);
-    }
-
-    int stmt_count = 0;
-    while (p->current_token.type != TOK_RBRACE &&
-           p->current_token.type != TOK_DEDENT &&
-           p->current_token.type != TOK_EOF) {
-        TokenType before_type = p->current_token.type;
-        check_statement(p);
-        if (before_type != TOK_NEWLINE && before_type != TOK_SEMICOLON) {
-            stmt_count++;
-        }
-    }
-
-    if (stmt_count == 0) {
-        expr_error("Expected expression or statement in interpolated string", p);
-    }
-
-    if (has_indent) {
-        check_token(p, TOK_DEDENT, "Expected dedent after indented block in interpolated string");
-    }
-
-    // Skip trailing newlines before closing '}'
-    while (p->current_token.type == TOK_NEWLINE) {
-        next_token(p);
-    }
 }
 
 /**
