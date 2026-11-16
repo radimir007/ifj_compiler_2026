@@ -42,7 +42,32 @@ static void parsing_error(const char* msg, Parser* p) {
 }
 
 /**
- * @brief Frees token string and gets next token from scanner
+ * @brief Peeks at the n-th token ahead (1-based index)
+ * 
+ * @param p Pointer to parser
+ * @param n Lookahead depth (1 = next token, 2 = token after next, etc.)
+ * @return Token Lookahead token
+ */
+Token peek_token_nth(Parser* p, int n) {
+    while (p->lookahead_count < n && p->lookahead_count < LOOKAHEAD_MAX) {
+        p->lookahead_buf[p->lookahead_count] = get_next_token(p->scanner);
+        p->lookahead_count++;
+    }
+    return p->lookahead_buf[n - 1];
+}
+
+/**
+ * @brief Peeks at the next token without advancing the current token
+ * 
+ * @param p Pointer to parser
+ * @return Token Lookahead token
+ */
+Token peek_token(Parser* p) {
+    return peek_token_nth(p, 1);
+}
+
+/**
+ * @brief Frees token string and gets next token from scanner or lookahead buffer
  * 
  * @param p Pointer to parser
  */
@@ -53,7 +78,16 @@ void next_token(Parser* p) {
         free(p->current_token.attribute.string_val);
         p->current_token.attribute.string_val = NULL;
     }
-    p->current_token = get_next_token(p->scanner);
+    if (p->lookahead_count > 0) {
+        p->current_token = p->lookahead_buf[0];
+        for (int i = 0; i < p->lookahead_count - 1; i++) {
+            p->lookahead_buf[i] = p->lookahead_buf[i + 1];
+        }
+        p->lookahead_count--;
+        p->lookahead_buf[p->lookahead_count].attribute.string_val = NULL;
+    } else {
+        p->current_token = get_next_token(p->scanner);
+    }
 }
 
 /**
@@ -63,7 +97,7 @@ void next_token(Parser* p) {
  * @param expected Expected token type
  * @param err_msg Error message to show if check fails
  */
-static void check_token(Parser* p, TokenType expected, const char* err_msg) {
+void check_token(Parser* p, TokenType expected, const char* err_msg) {
     if (p->current_token.type == expected) {
         next_token(p);
     } else {
@@ -212,10 +246,14 @@ static ParamList parse_param_list(Parser *p) {
 
     // Rules 52 and 53: Next parameters separated by comma
     while (p->current_token.type == TOK_COMMA) {
+        int comma_line = p->current_token.line;
         next_token(p);
         
-        // Allow trailing comma before ')'
+        // Allow trailing comma before ')' only if followed by a newline
         if (p->current_token.type == TOK_RPAREN) {
+            if (p->current_token.line <= comma_line) {
+                parsing_error("Trailing comma must be followed by a newline before ')'", p);
+            }
             break;
         }
 
@@ -399,7 +437,17 @@ static ASTNode* parse_opt_expr(Parser *p) {
  */
 static void parse_arg_next(Parser *p, ASTNode*** args, int* arg_count) {
     if (p->current_token.type == TOK_COMMA) {
+        int comma_line = p->current_token.line;
         next_token(p);
+      
+        // Allow trailing comma before ')' only if followed by a newline
+        if (p->current_token.type == TOK_RPAREN) {
+            if (p->current_token.line <= comma_line) {
+                parsing_error("Trailing comma must be followed by a newline before ')'", p);
+            }
+            return;
+        }
+        
         ASTNode* arg = parse_expr(p);
         *args = (ASTNode**)xrealloc(*args, sizeof(ASTNode*) * (*arg_count + 1));
         (*args)[(*arg_count)++] = arg;
@@ -470,25 +518,6 @@ ASTNode* parse_call_or_tail(Parser *p, ASTNode* current_node) {
 }
 
 /**
- * @brief Rule 22: Parses statement starting with an identifier (assignment or function/method call)
- * 
- * @param p Pointer to parser
- * @param id_name Duplicated identifier name
- * @param line Line number of identifier
- * @return AST_ASSIGN, AST_CALL, AST_METHOD_CALL, or AST_IDENT
- */
-static ASTNode* parse_id_continue(Parser *p, char* id_name, int line) {
-    if (p->current_token.type == TOK_ASSIGN) {
-        next_token(p);
-        ASTNode* val_expr = parse_expr(p);
-        return ast_new_assign(id_name, val_expr, line);
-    } else {
-        ASTNode* base_ident = ast_new_ident(id_name, line);
-        return parse_call_or_tail(p, base_ident);
-    }
-}
-
-/**
  * @brief Rules 17 to 23: Parses a single statement in a block
  * 
  * @param p Pointer to parser
@@ -530,22 +559,31 @@ static ASTNode* parse_statement(Parser *p) {
         return parse_if_stat(p);
     }
 
-    // Rule 22: Assignment or function call starting with an identifier
+    // Rule 22 & 20: Assignment or standalone expression starting with an identifier
     if (p->current_token.type == TOK_ID) {
-        int line = p->current_token.line;
-        char* id_name = copy_string(p->current_token.attribute.string_val);
-        next_token(p);
-        return parse_id_continue(p, id_name, line);
+        if (peek_token(p).type == TOK_ASSIGN) {
+            int line = p->current_token.line;
+            char* id_name = copy_string(p->current_token.attribute.string_val);
+            next_token(p); // consume ID
+            next_token(p); // consume '='
+            ASTNode* val_expr = parse_expr(p);
+            return ast_new_assign(id_name, val_expr, line);
+        }
+        return parse_expr(p);
     }
 
-    // Rule 20: Standalone expression as a statement (literal or parentheses)
+    // Rule 20: Standalone expression as a statement (literal, parentheses, unary op, or interpolated string)
     if (p->current_token.type == TOK_INT_LIT ||
         p->current_token.type == TOK_DOUBLE_LIT ||
         p->current_token.type == TOK_STRING_LIT ||
         p->current_token.type == TOK_TRUE ||
         p->current_token.type == TOK_FALSE ||
         p->current_token.type == TOK_UNIT_LIT ||
-        p->current_token.type == TOK_LPAREN) {
+        p->current_token.type == TOK_LPAREN ||
+        p->current_token.type == TOK_NEG ||
+        p->current_token.type == TOK_MINUS ||
+        p->current_token.type == TOK_PLUS ||
+        p->current_token.type == TOK_INTERP_START) {
         return parse_expr(p);
     }
 
@@ -754,17 +792,69 @@ static void parse_top_level_list(Parser *p, ASTNode* program) {
 }
 
 /**
- * @brief Parses lambda body
+ * @brief Parses lambda body (expression or indented block)
  * 
  * @param p Pointer to parser
  * @return AST_BLOCK or expression ASTNode*
  */
 ASTNode* parse_lambda_body(Parser *p) {
+    if (p->current_token.type == TOK_NEWLINE) {
+        next_token(p);
+    }
     if (p->current_token.type == TOK_INDENT) {
         return parse_block(p);
     } else {
         return parse_expr(p);
     }
+}
+
+/**
+ * @brief Parses interpolated body (expression or indented block)
+ * 
+ * @param p Pointer to parser
+ * @return AST_BLOCK or expression ASTNode*
+ */
+ASTNode* parse_interp_body(Parser *p) {
+    int line = p->current_token.line;
+    while (p->current_token.type == TOK_NEWLINE ||
+           p->current_token.type == TOK_INDENT ||
+           p->current_token.type == TOK_DEDENT) {
+        next_token(p);
+    }
+
+    // If starting with statement keyword, parse after '}'
+    if (p->current_token.type == TOK_VAL ||
+        p->current_token.type == TOK_VAR ||
+        p->current_token.type == TOK_IF ||
+        p->current_token.type == TOK_WHILE ||
+        p->current_token.type == TOK_RETURN ||
+        (p->current_token.type == TOK_ID && peek_token(p).type == TOK_ASSIGN)) {
+        
+        ASTNode* block = ast_new_block(line);
+        while (p->current_token.type != TOK_RBRACE && p->current_token.type != TOK_EOF) {
+            if (p->current_token.type == TOK_NEWLINE ||
+                p->current_token.type == TOK_INDENT ||
+                p->current_token.type == TOK_DEDENT ||
+                p->current_token.type == TOK_SEMICOLON) {
+                next_token(p);
+                continue;
+            }
+            ASTNode* stmt = parse_statement(p);
+            if (stmt != NULL) {
+                ast_block_add(block, stmt);
+            }
+        }
+        return block;
+    }
+
+    // Otherwise it's a normal expression
+    ASTNode* expr = parse_expr(p);
+    while (p->current_token.type == TOK_NEWLINE ||
+           p->current_token.type == TOK_INDENT ||
+           p->current_token.type == TOK_DEDENT) {
+        next_token(p);
+    }
+    return expr;
 }
 
 /**
@@ -793,6 +883,10 @@ ASTNode* parse(Scanner *scanner) {
     Parser p;
     p.scanner = scanner;
     p.current_token.attribute.string_val = NULL;
+    p.lookahead_count = 0;
+    for (int i = 0; i < LOOKAHEAD_MAX; i++) {
+        p.lookahead_buf[i].attribute.string_val = NULL;
+    }
     next_token(&p);
 
     check_prologue(&p);
@@ -801,6 +895,21 @@ ASTNode* parse(Scanner *scanner) {
     parse_top_level_list(&p, program);
 
     check_token(&p, TOK_EOF, "Expected EOF at the end of the program");
+
+    if (p.current_token.type == TOK_ID ||
+        p.current_token.type == TOK_STRING_LIT ||
+        p.current_token.type == TOK_INTERP_RAW) {
+        free(p.current_token.attribute.string_val);
+        p.current_token.attribute.string_val = NULL;
+    }
+    for (int i = 0; i < p.lookahead_count; i++) {
+        if (p.lookahead_buf[i].type == TOK_ID ||
+            p.lookahead_buf[i].type == TOK_STRING_LIT ||
+            p.lookahead_buf[i].type == TOK_INTERP_RAW) {
+            free(p.lookahead_buf[i].attribute.string_val);
+            p.lookahead_buf[i].attribute.string_val = NULL;
+        }
+    }
 
     return program;
 }

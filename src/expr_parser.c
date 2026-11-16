@@ -7,6 +7,8 @@
  * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
  */
 
+ #define _POSIX_C_SOURCE 200809L
+
 #include "expr_parser.h"
 #include "parser.h"
 #include "token.h"
@@ -205,8 +207,16 @@ static ASTNode* finish_lambda_from_first_param(Parser *p, char* first_param_name
     params.param_count = 1;
 
     while (p->current_token.type == TOK_COMMA) {
-        next_token(p);
-        if (p->current_token.type == TOK_RPAREN) break; // trailing comma
+        int comma_line = p->current_token.line;
+        next_token(p); // consume ','
+
+        // Trailing comma before ')' is only allowed if followed by a newline
+        if (p->current_token.type == TOK_RPAREN) {
+            if (p->current_token.line <= comma_line) {
+                expr_error("Trailing comma must be followed by a newline before ')'", p);
+            }
+            break;
+        }
 
         if (p->current_token.type != TOK_ID) expr_error("Expected parameter name in lambda", p);
         char* pname = copy_str(p->current_token.attribute.string_val);
@@ -374,6 +384,7 @@ static bool token_to_symbol(TokenType type, bool expect_operand, table_symbol_t 
         case TOK_TRUE:
         case TOK_FALSE:
         case TOK_ID:
+        case TOK_INTERP_START:
             *symbol = SYM_VALUE;
             return true;
         case TOK_PLUS:
@@ -710,6 +721,58 @@ ASTNode* parse_expr(Parser *p) {
                 expect_operand = true;
             }
             
+            // Interpolated string: parse internal fragments and build AST_INTERP_STR node
+            if (item.tok_type == TOK_INTERP_START) {
+                ASTNode* interp_node = ast_new_interp_str(item.line);
+
+                while (p->current_token.type != TOK_INTERP_END && p->current_token.type != TOK_EOF) {
+                    if (p->current_token.type == TOK_INTERP_RAW) {
+                        char* raw_copy = copy_str(p->current_token.attribute.string_val);
+                        ASTNode* raw_node = ast_new_literal_string(raw_copy, p->current_token.line);
+                        ast_interp_add_part(interp_node, raw_node);
+                        next_token(p);
+                    } else if (p->current_token.type == TOK_DOLLAR) {
+                        int dollar_line = p->current_token.line;
+                        next_token(p);
+                        if (p->current_token.type != TOK_ID) {
+                            ast_free(interp_node);
+                            expr_stack_destroy(&stack);
+                            expr_error("Expected identifier after '$' in interpolated string", p);
+                        }
+                        char* id_copy = copy_str(p->current_token.attribute.string_val);
+                        ASTNode* ident_node = ast_new_ident(id_copy, dollar_line);
+                        ast_interp_add_part(interp_node, ident_node);
+                        next_token(p);
+                    } else if (p->current_token.type == TOK_LBRACE) {
+                        next_token(p); // consume '{'
+                        ASTNode* inner_node = parse_interp_body(p);
+                        ast_interp_add_part(interp_node, inner_node);
+
+                        if (p->current_token.type != TOK_RBRACE) {
+                            ast_free(interp_node);
+                            expr_stack_destroy(&stack);
+                            expr_error("Expected '}' after expression in interpolated string", p);
+                        }
+                        next_token(p); // consume '}'
+                    } else {
+                        ast_free(interp_node);
+                        expr_stack_destroy(&stack);
+                        expr_error("Unexpected token in interpolated string", p);
+                    }
+                }
+
+                if (p->current_token.type != TOK_INTERP_END) {
+                    ast_free(interp_node);
+                    expr_stack_destroy(&stack);
+                    expr_error("Expected end of interpolated string", p);
+                }
+                next_token(p); // consume TOK_INTERP_END
+
+                stack.items[stack.top].node = interp_node;
+                item.node = interp_node;
+                expect_operand = false;
+            }
+
             // Handle function call `(args)` or extension method call `.method(args)` (FUNEXP, EXTKW, PARAMLISTS)
             if (item.symbol == SYM_VALUE && (p->current_token.type == TOK_LPAREN || p->current_token.type == TOK_DOT)) {
                 if (item.tok_type != TOK_ID && p->current_token.type == TOK_LPAREN) {
