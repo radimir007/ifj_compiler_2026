@@ -463,7 +463,7 @@ Token get_next_token(Scanner *scanner) {
                     scanner->at_line_start = true;
                     if (scanner->paren_count > 0) {
                         // In parentheses \n is a whitespace, not returning TOK_NEWLINE
-                        return get_next_token(scanner);
+                        continue;
                     }
                     token.type = TOK_NEWLINE;
                     return token;
@@ -1163,4 +1163,4 @@ Token get_next_token(Scanner *scanner) {
     }
 
     return token;
-}
+}
