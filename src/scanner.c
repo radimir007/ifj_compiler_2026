@@ -1,3 +1,12 @@
+/**
+ * Project: Implementace překladače imperativního jazyka IFJ26
+ *
+ * @file scanner.c
+ * @brief Implementation of the lexical analyzer (scanner)
+ *
+ * @author Jakub Glezl (xglezlj00)
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
