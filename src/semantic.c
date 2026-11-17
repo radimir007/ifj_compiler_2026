@@ -313,6 +313,51 @@ static void register_param(ScopeStack* scope_stack, const char* name, Type* type
     scope_insert(scope_stack, param, key, line);
 }
 
+//Checks recursively whether all execution branches of a statement end with 'return'
+static bool stmt_always_returns(ASTNode* stmt) {
+    if (stmt == NULL) {
+        return false;
+    }
+    if (stmt->kind == AST_RETURN) {
+        return true;
+    }
+    if (stmt->kind == AST_BLOCK) {
+        if (stmt->data.block.count == 0) {
+            return false;
+        }
+        return stmt_always_returns(stmt->data.block.items[stmt->data.block.count - 1]);
+    }
+    if (stmt->kind == AST_IF) {
+        if (stmt->data.if_stmt.else_branch == NULL) {
+            return false;
+        }
+        return stmt_always_returns(stmt->data.if_stmt.then_branch) &&
+               stmt_always_returns(stmt->data.if_stmt.else_branch);
+    }
+    return false;
+}
+
+//Checks recursively whether all branches of an 'if' statement yield Unit
+static bool stmt_branches_yield_unit(ASTNode* stmt) {
+    if (stmt == NULL) {
+        return true; // Missing else behaves as () of type Unit
+    }
+    if (stmt->kind == AST_IF) {
+        return stmt_branches_yield_unit(stmt->data.if_stmt.then_branch) &&
+               stmt_branches_yield_unit(stmt->data.if_stmt.else_branch);
+    }
+    if (stmt->kind == AST_BLOCK) {
+        if (stmt->data.block.count == 0) {
+            return true;
+        }
+        return stmt_branches_yield_unit(stmt->data.block.items[stmt->data.block.count - 1]);
+    }
+    if (stmt->inferred_type == NULL) {
+        return true;
+    }
+    return stmt->inferred_type->kind == TYPE_UNIT;
+}
+
 static void process_func_def(SemanticContext* semantic_context, ASTNode* node, ScopeStack* scope_stack) {
     if (node->data.func_def.is_main) {
         semantic_context->main_count++;
@@ -419,11 +464,8 @@ static bool are_types_equal(const Type* a, const Type* b) {
 }
 
 static void check_argument_type(const Type* expected, ASTNode* argument, const Type* actual, int line) {
-    // Bulitin functions print() and toStr() accepts TYPE_ANY, but not TYPE_UNIT
+    // Bulitin functions print() and toStr() accepts TYPE_ANY
     if (expected->kind == TYPE_ANY) {
-        if (actual->kind == TYPE_UNIT) {
-            semantic_error(line, 6, "cannot pass Unit expression to Any parameter");
-        }
         return;
     }
 
@@ -434,7 +476,7 @@ static void check_argument_type(const Type* expected, ASTNode* argument, const T
     }
 
     if (!are_types_equal(expected, actual)) {
-        semantic_error(line, 6, "incompatible argument type in function call");
+        semantic_error(line, 5, "incompatible argument type in function call");
     }
 }
 
@@ -453,10 +495,38 @@ static Type* analyze_expr(SemanticContext* semantic_context, ASTNode* expression
 
         case AST_IDENT: {
             Symbol* sym = scope_lookup(semantic_context->scope_stack, expression->data.ident.name, expression->line);
-            if (sym->entry_type == FUNCTION) {
-                semantic_error(expression->line, 6, "function %s cannot be used as a value without calling it", expression->data.ident.name);
-            }
             expression->symbol = sym;
+
+            if (sym->entry_type == FUNCTION) {
+                FunctionInfo* info = sym->function_info;
+
+                if (info->return_type->kind == TYPE_UNINFERRED) {
+                    semantic_error(expression->line, 6, "function %s used before its return type could be inferred", expression->data.ident.name);
+                }
+
+                if (info->list_count == 0) {
+                    expression->inferred_type = clone_type(info->return_type);
+                    return expression->inferred_type;
+                }
+
+                if (info->list_count == 1) {
+                    Type* fn_type = create_primitive_type(TYPE_FUNC);
+                    int pcount = info->param_lists[0].param_count;
+                    fn_type->param_count = pcount;
+                    if (pcount > 0) {
+                        fn_type->param_types = xmalloc(sizeof(Type*) * pcount);
+                        for (int i = 0; i < pcount; i++) {
+                            fn_type->param_types[i] = clone_type(info->param_lists[0].param_types[i]);
+                        }
+                    }
+                    fn_type->return_type = clone_type(info->return_type);
+                    expression->inferred_type = fn_type;
+                    return expression->inferred_type;
+                }
+
+                semantic_error(expression->line, 6, "curried function %s cannot be used as a value without calling it", expression->data.ident.name);
+            }
+
             expression->inferred_type = clone_type(sym->type);
             return expression->inferred_type;
         }
@@ -556,10 +626,7 @@ static Type* analyze_expr(SemanticContext* semantic_context, ASTNode* expression
 
         case AST_INTERP_STR: {
             for (int i = 0; i < expression->data.interp_str.part_count; i++) {
-                Type* part_type = analyze_expr(semantic_context, expression->data.interp_str.parts[i]);
-                if (part_type->kind == TYPE_UNIT) {
-                    semantic_error(expression->line, 6, "cannot interpolate Unit expression into String");
-                }
+                analyze_expr(semantic_context, expression->data.interp_str.parts[i]);
             }
             expression->inferred_type = create_primitive_type(TYPE_STRING);
             return expression->inferred_type;
@@ -682,7 +749,7 @@ static Type* analyze_expr(SemanticContext* semantic_context, ASTNode* expression
             semantic_context->in_lambda = true;
 
             // can_bubble = true allows lambda to read variables from outside scopes
-            scope_push(semantic_context->scope_stack, true);
+            scope_push(semantic_context->scope_stack, false);
 
             for (int i = 0; i < params->param_count; i++) {
                 register_param(semantic_context->scope_stack, params->param_names[i], params->param_types[i], expression->line);
@@ -769,12 +836,15 @@ static Symbol* register_variable(ASTNode* statement, const char* name, ScopeStac
 }
 
 static void process_var_decl(SemanticContext* semantic_context, ASTNode* statement, ScopeStack* scope_stack) {
-    Type* init_type = analyze_expr(semantic_context, statement->data.var_decl.init_expr);
+    ASTNode* init_expr = statement->data.var_decl.init_expr;
+    Type* init_type = analyze_expr(semantic_context, init_expr);
 
     if (statement->data.var_decl.declared_type == NULL) {
-        // Variable cannot have TYPE_UNIT, so we have to check this first
-        if (init_type->kind == TYPE_UNIT) {
-            semantic_error(statement->line, 6, "variable %s cannot have type 'unit'", statement->data.var_decl.name);
+        if (init_expr != NULL && init_expr->kind == AST_IDENT &&
+            init_expr->symbol != NULL && init_expr->symbol->entry_type == FUNCTION &&
+            init_expr->symbol->function_info->list_count > 0) {
+            semantic_error(statement->line, 6, "regular function %s must be assigned to an explicitly typed variable",
+                           init_expr->data.ident.name);
         }
         statement->data.var_decl.declared_type = clone_type(init_type);
     } else {
@@ -796,12 +866,12 @@ static void process_assign(SemanticContext* semantic_context, ASTNode* statement
 
     // Assigning function to a variable
     if (target->entry_type == FUNCTION) {
-        semantic_error(statement->line, 6, "cannot assign function to a variable");
+        semantic_error(statement->line, 7, "cannot assign function to a variable");
     }
 
     // Assigning value to immutable variable
     if (!target->is_mutable) {
-        semantic_error(statement->line, 6, "variable %s is not mutable", statement->data.assign.target_name);
+        semantic_error(statement->line, 7, "variable %s is not mutable", statement->data.assign.target_name);
     }
 
     Type* right_side = analyze_expr(semantic_context, statement->data.assign.value_expr);
@@ -847,9 +917,15 @@ static void process_while(SemanticContext* semantic_context, ASTNode* statement,
 }
 
 static void process_return(SemanticContext* semantic_context, ASTNode* statement, ScopeStack* scope_stack) {
+    (void)scope_stack; // Unused parameter
+    
     // If we are in lambda, return error since lambda cannot have return statement
     if (semantic_context->in_lambda) {
-        semantic_error(statement->line, 6, "lambda cannot have return statement");
+        semantic_error(statement->line, 10, "lambda cannot have return statement");
+    }
+
+    if (!semantic_context->current_function->has_explicit_return_type) {
+        semantic_error(statement->line, 6, "return statement in function without explicit return type");
     }
 
     // RETURN without expression
@@ -865,6 +941,9 @@ static void process_return(SemanticContext* semantic_context, ASTNode* statement
         // RETURN with expression
         Type* expression = analyze_expr(semantic_context, statement->data.ret_stmt.expr);
 
+        if (semantic_context->current_function->return_type->kind == TYPE_UNIT) {
+            return;
+        }
         if (semantic_context->current_function->return_type->kind == TYPE_UNINFERRED) {
             xfree(semantic_context->current_function->return_type);
             semantic_context->current_function->return_type = clone_type(expression);
@@ -933,6 +1012,24 @@ static void process_func_body(SemanticContext* semantic_context, ASTNode** nodes
         return;
     }
 
+    // Special handling when function body ends with an 'if' statement
+    if (last_item->kind == AST_IF) {
+        if (stmt_always_returns(last_item)) {
+            return;
+        }
+        if (current_function->has_explicit_return_type &&
+            current_function->return_type->kind == TYPE_UNIT) {
+            return;
+        }
+        if (!current_function->has_explicit_return_type &&
+            stmt_branches_yield_unit(last_item)) {
+            xfree(current_function->return_type);
+            current_function->return_type = create_primitive_type(TYPE_UNIT);
+            return;
+        }
+        semantic_error(last_item->line, 6, "invalid if statement at the end of function");
+    }
+
     // Determine type of last statement / expression in block
     // Expression have inferred_type set, statements have type TYPE_UNIT
     TypeKind last_kind = (last_item->inferred_type != NULL) ? last_item->inferred_type->kind : TYPE_UNIT;
@@ -954,6 +1051,60 @@ static void process_func_body(SemanticContext* semantic_context, ASTNode** nodes
                     
             semantic_error(last_item->line, 6, "incompatible implicit return type at the end of function");
         }
+    }
+}
+
+static ASTNode* g_ast_root = NULL;
+
+static bool ast_calls_func(ASTNode* node, const char* target_name, int depth) {
+    if (node == NULL || depth > 32) return false;
+    switch (node->kind) {
+        case AST_CALL:
+            if (node->data.call.callee_name && strcmp(node->data.call.callee_name, target_name) == 0)
+                return true;
+            for (int i = 0; i < node->data.call.call_list_count; i++)
+                for (int j = 0; j < node->data.call.arg_lists[i].arg_count; j++)
+                    if (ast_calls_func(node->data.call.arg_lists[i].args[j], target_name, depth + 1))
+                        return true;
+            if (g_ast_root && node->data.call.callee_name) {
+                for (int i = 0; i < g_ast_root->data.block.count; i++) {
+                    ASTNode* it = g_ast_root->data.block.items[i];
+                    if (it->kind == AST_FUNC_DEF && strcmp(it->data.func_def.name, node->data.call.callee_name) == 0)
+                        if (ast_calls_func(it->data.func_def.body, target_name, depth + 1))
+                            return true;
+                }
+            }
+            return false;
+        case AST_IDENT:
+            return (node->data.ident.name && strcmp(node->data.ident.name, target_name) == 0);
+        case AST_METHOD_CALL:
+            if (ast_calls_func(node->data.call.receiver, target_name, depth + 1)) return true;
+            for (int i = 0; i < node->data.call.call_list_count; i++)
+                for (int j = 0; j < node->data.call.arg_lists[i].arg_count; j++)
+                    if (ast_calls_func(node->data.call.arg_lists[i].args[j], target_name, depth + 1))
+                        return true;
+            return false;
+        case AST_BLOCK:
+            for (int i = 0; i < node->data.block.count; i++)
+                if (ast_calls_func(node->data.block.items[i], target_name, depth + 1)) return true;
+            return false;
+        case AST_VAR_DECL: return ast_calls_func(node->data.var_decl.init_expr, target_name, depth + 1);
+        case AST_ASSIGN:   return ast_calls_func(node->data.assign.value_expr, target_name, depth + 1);
+        case AST_IF:       return ast_calls_func(node->data.if_stmt.condition, target_name, depth + 1) ||
+                                  ast_calls_func(node->data.if_stmt.then_branch, target_name, depth + 1) ||
+                                  ast_calls_func(node->data.if_stmt.else_branch, target_name, depth + 1);
+        case AST_WHILE:    return ast_calls_func(node->data.while_stmt.condition, target_name, depth + 1) ||
+                                  ast_calls_func(node->data.while_stmt.body, target_name, depth + 1);
+        case AST_RETURN:   return ast_calls_func(node->data.ret_stmt.expr, target_name, depth + 1);
+        case AST_BIN_OP:   return ast_calls_func(node->data.bin_op.left, target_name, depth + 1) ||
+                                  ast_calls_func(node->data.bin_op.right, target_name, depth + 1);
+        case AST_UNARY_OP: return ast_calls_func(node->data.unary_op.operand, target_name, depth + 1);
+        case AST_LAMBDA:   return ast_calls_func(node->data.lambda.body, target_name, depth + 1);
+        case AST_INTERP_STR:
+            for (int i = 0; i < node->data.interp_str.part_count; i++)
+                if (ast_calls_func(node->data.interp_str.parts[i], target_name, depth + 1)) return true;
+            return false;
+        default: return false;
     }
 }
 
@@ -1017,6 +1168,17 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node, 
                 semantic_error(node->line, 6, "incompatible return type");
             }
         }
+    }
+
+    if (!node->symbol->function_info->has_explicit_return_type &&
+        node->symbol->receiver_type == NULL &&
+        ast_calls_func(node->data.func_def.body, node->data.func_def.name, 0)) {
+        semantic_error(node->line, 6, "recursive function %s must have an explicit return type", node->data.func_def.name);
+    }
+
+    if (node->data.func_def.is_main &&
+        semantic_context->current_function->return_type->kind != TYPE_UNIT) {
+        semantic_error(node->line, 6, "main function needs to have return type of Unit");
     }
 
     // Pop the function scope and unset current function in context
@@ -1159,6 +1321,8 @@ void second_iteration(SemanticContext* semantic_context, ASTNode* ast_root, Scop
 }
 
 void semantic_analyze(ASTNode *ast_root, ScopeStack *scope_stack) {
+    g_ast_root = ast_root;
+
     // Initialize semantic analysis
     scope_stack_init(scope_stack);
     SemanticContext semantic_context;
