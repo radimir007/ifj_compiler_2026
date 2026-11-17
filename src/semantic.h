@@ -1,3 +1,12 @@
+/**
+ * Project: Implementace překladače imperativního jazyka IFJ26
+ *
+ * @file semantic.h
+ * @brief Header file for the semantic analyzer
+ *
+ * @author Radovan Psotný (xpsotnr00)
+ */
+
 #ifndef SEMANTIC_H
 #define SEMANTIC_H
 
