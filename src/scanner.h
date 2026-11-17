@@ -1,3 +1,12 @@
+/**
+ * Project: Implementace překladače imperativního jazyka IFJ26
+ *
+ * @file scanner.h
+ * @brief Header file for the lexical analyzer (scanner)
+ *
+ * @author Jakub Glezl (xglezlj00)
+ */
+
 #ifndef SCANNER_H
 #define SCANNER_H
 
