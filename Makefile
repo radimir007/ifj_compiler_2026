@@ -11,7 +11,8 @@ SRCS = src/main.c \
        src/symtable.c \
        src/codegen.c \
        src/error.c \
-       src/utils.c
+       src/utils.c \
+	   src/ast.c
 
 #Output
 TARGET = ifj26_compiler
