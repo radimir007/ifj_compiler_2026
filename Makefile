@@ -1,6 +1,6 @@
 #Compiler and flags
 CC = gcc
-CFLAGS = -Wall -Wextra -std=c11 -g
+CFLAGS = -Wall -Werror -Wextra -std=c11 -g
 
 #Source files.
 SRCS = src/main.c \

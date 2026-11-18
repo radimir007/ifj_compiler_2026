@@ -58,6 +58,7 @@ static void register_builtin(ScopeStack* scope_stack, const char* name,
         param_lists[0].param_types = NULL;
     }
     param_lists[0].param_names = NULL;
+    param_lists[0].param_symbols = NULL;
 
     FunctionInfo* function_info = xmalloc(sizeof(FunctionInfo));
     function_info->return_type = create_primitive_type(ret);
@@ -66,6 +67,7 @@ static void register_builtin(ScopeStack* scope_stack, const char* name,
     function_info->list_count = 1;
     function_info->param_lists = param_lists;
     function_info->codegen_label = NULL;
+    function_info->receiver_symbol = NULL;
 
     Symbol* symbol = xmalloc(sizeof(Symbol));
     symbol->entry_type = FUNCTION;
@@ -222,6 +224,7 @@ static ParamList* clone_param_lists(const ParamList* src, int list_count) {
         if (count > 0) {
             copy[i].param_types = xmalloc(sizeof(Type*) * count);
             copy[i].param_names = xmalloc(sizeof(char*) * count);
+            copy[i].param_symbols = xmalloc(sizeof(Symbol*) * count);
 
             for (int j = 0; j < count; j++) {
                 copy[i].param_types[j] = clone_type(src[i].param_types[j]);
@@ -229,10 +232,12 @@ static ParamList* clone_param_lists(const ParamList* src, int list_count) {
                 const char* pname = src[i].param_names[j];
                 copy[i].param_names[j] = xmalloc(strlen(pname) + 1);
                 strcpy(copy[i].param_names[j], pname);
+                copy[i].param_symbols[j] = NULL;
             }
         } else {
             copy[i].param_types = NULL;
             copy[i].param_names = NULL;
+            copy[i].param_symbols = NULL;
         }
     }
 
@@ -334,6 +339,7 @@ static void register_function(ScopeStack* scope_stack, ASTNode* func_node,
     info->list_count = func_node->data.func_def.list_count;
     info->param_lists = clone_param_lists(func_node->data.func_def.param_lists, info->list_count);
     info->codegen_label = NULL;
+    info->receiver_symbol = NULL;
 
     // Pack the data into Symbol structure
     Symbol* symbol = xmalloc(sizeof(Symbol));
@@ -360,7 +366,7 @@ static void register_function(ScopeStack* scope_stack, ASTNode* func_node,
     }
 }
 
-static void register_param(ScopeStack* scope_stack, const char* name, Type* type, int line) {
+static Symbol* register_param(ScopeStack* scope_stack, const char* name, Type* type, int line) {
     Symbol* param = xmalloc(sizeof(Symbol));
     param->type = clone_type(type);
     param->entry_type = VAL;
@@ -373,6 +379,8 @@ static void register_param(ScopeStack* scope_stack, const char* name, Type* type
     char* key = xmalloc(strlen(name) + 1);
     strcpy(key, name);
     scope_insert(scope_stack, param, key, line);
+
+    return param;
 }
 
 //Checks recursively whether all execution branches of a statement end with 'return'
@@ -912,7 +920,7 @@ static Type* analyze_expr(SemanticContext* semantic_context, ASTNode* expression
             scope_push(semantic_context->scope_stack, false);
 
             for (int i = 0; i < params->param_count; i++) {
-                register_param(semantic_context->scope_stack, params->param_names[i], params->param_types[i], expression->line);
+                params->param_symbols[i] = register_param(semantic_context->scope_stack, params->param_names[i], params->param_types[i], expression->line);
             }
 
             Type* body_return_type = NULL;
@@ -1305,7 +1313,7 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node, 
 
     // Applies only for extension methods
     if (node->symbol->receiver_type != NULL && receiver_name != NULL) {
-        register_param(scope_stack, receiver_name, node->symbol->receiver_type, node->line);
+        node->symbol->function_info->receiver_symbol = register_param(scope_stack, receiver_name, node->symbol->receiver_type, node->line);
     }
 
     // Register all param lists
@@ -1313,7 +1321,7 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node, 
         ParamList* current_list = &node->symbol->function_info->param_lists[i];
         
         for (int j = 0; j < current_list->param_count; j++) {
-            register_param(scope_stack, current_list->param_names[j], current_list->param_types[j], node->line);
+            current_list->param_symbols[j] = register_param(scope_stack, current_list->param_names[j], current_list->param_types[j], node->line);
         }
     }
 

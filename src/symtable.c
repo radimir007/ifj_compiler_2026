@@ -32,7 +32,7 @@ static void resize_table(Symtable* table) {
     SymtableSlot* old_slots = table->slots;
 
     // Find closest higher prime
-    for (int i = 0; i < PRIMES_COUNT - 1; i++) {
+    for (size_t i = 0; i < PRIMES_COUNT - 1; i++) {
         if (table->size == PRIMES[i]) {
             table->size = PRIMES[i + 1];
             break;
@@ -41,7 +41,7 @@ static void resize_table(Symtable* table) {
 
     table->slots = (SymtableSlot*)xmalloc(sizeof(SymtableSlot) * table->size);
 
-    for (int i = 0; i < table->size; i++) {
+    for (size_t i = 0; i < table->size; i++) {
         table->slots[i].value = NULL;
         table->slots[i].symbol = NULL;
         table->slots[i].state = EMPTY;
@@ -99,6 +99,7 @@ static void function_info_free(FunctionInfo* info) {
             }
             xfree(list->param_types);
             xfree(list->param_names);
+            xfree(list->param_symbols);
         }
         xfree(info->param_lists);
     }
@@ -190,7 +191,7 @@ void symtable_dispose(Symtable* table) {
     }
 
     if (table->slots != NULL) {
-        for (int i = 0; i < table->size; i++) {
+        for (size_t i = 0; i < table->size; i++) {
             if (table->slots[i].state == OCCUPIED) {
                 xfree(table->slots[i].value);
                 symbol_free(table->slots[i].symbol);

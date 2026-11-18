@@ -227,6 +227,7 @@ static ParamList parse_param_list(Parser *p) {
     list.param_count = 0;
     list.param_types = NULL;
     list.param_names = NULL;
+    list.param_symbols = NULL;
 
     // Rule 50: Empty parameter list: ()
     if (p->current_token.type == TOK_RPAREN) {
@@ -240,8 +241,10 @@ static ParamList parse_param_list(Parser *p) {
 
     list.param_names = (char**)xrealloc(list.param_names, sizeof(char*) * (list.param_count + 1));
     list.param_types = (Type**)xrealloc(list.param_types, sizeof(Type*) * (list.param_count + 1));
+    list.param_symbols = (Symbol**)xrealloc(list.param_symbols, sizeof(Symbol*) * (list.param_count + 1));
     list.param_names[list.param_count] = name;
     list.param_types[list.param_count] = type;
+    list.param_symbols[list.param_count] = NULL;
     list.param_count++;
 
     // Rules 52 and 53: Next parameters separated by comma
@@ -260,8 +263,10 @@ static ParamList parse_param_list(Parser *p) {
         parse_param(p, &name, &type);
         list.param_names = (char**)xrealloc(list.param_names, sizeof(char*) * (list.param_count + 1));
         list.param_types = (Type**)xrealloc(list.param_types, sizeof(Type*) * (list.param_count + 1));
+        list.param_symbols = (Symbol**)xrealloc(list.param_symbols, sizeof(Symbol*) * (list.param_count + 1));
         list.param_names[list.param_count] = name;
         list.param_types[list.param_count] = type;
+        list.param_symbols[list.param_count] = NULL;
         list.param_count++;
     }
 
