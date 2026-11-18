@@ -11,22 +11,22 @@
  */
 
 #include "ast.h"
-#include "scanner.h"
 #include "parser.h"
+#include "scanner.h"
 #include "semantic.h"
 
 int main(void) {
-    Scanner scanner;
-    scanner_init(&scanner, stdin);
+  Scanner scanner;
+  scanner_init(&scanner, stdin);
 
-    ASTNode* root_node = parse(&scanner);
-    
-    ScopeStack scope_stack;
-    semantic_analyze(root_node, &scope_stack);
+  ASTNode* root_node = parse(&scanner);
 
-    scope_stack_free(&scope_stack);
-    ast_free(root_node);
-    scanner_buffer_destroy(&scanner);
+  ScopeStack scope_stack;
+  semantic_analyze(root_node, &scope_stack);
 
-    return 0;
+  scope_stack_free(&scope_stack);
+  ast_free(root_node);
+  scanner_buffer_destroy(&scanner);
+
+  return 0;
 }
