@@ -20,7 +20,7 @@ static const size_t PRIMES[] = {
     2097143, 4194301, 8388593, 16777213, 33554393, 67108859};
 static const size_t PRIMES_COUNT = sizeof(PRIMES) / sizeof(PRIMES[0]);
 
-static unsigned long DJB_hash(char* str) {
+static unsigned long DJB_hash(const char* str) {
   unsigned long hash = 5381;
   int c;
   while ((c = *str++)) hash = ((hash << 5) + hash) + c;
@@ -165,7 +165,7 @@ bool symtable_append(Symtable* table, Symbol* symbol, char* name) {
   return true;
 }
 
-SymtableSlot* symtable_search(Symtable* table, char* value) {
+SymtableSlot* symtable_search(Symtable* table, const char* value) {
   unsigned long hash = DJB_hash(value);
   unsigned long index = hash % table->size;
   unsigned long start_index = index;

@@ -121,7 +121,7 @@ static void expr_stack_destroy(expr_stack_t* stack) {
   stack->capacity = 0;
 }
 
-static int expr_stack_top_symbol_index_finder(expr_stack_t* stack) {
+static int expr_stack_top_symbol_index_finder(const expr_stack_t* stack) {
   for (int i = stack->top; i >= 0; i--) {
     if (stack->items[i].type == STACK_SYMBOL) {
       return i;
@@ -147,7 +147,7 @@ static void expr_stack_insert_marker(expr_stack_t* stack) {
   stack->items[index_for_marker].type = STACK_MARKER;
 }
 
-static void expr_error(const char* msg, Parser* p) {
+static void expr_error(const char* msg, const Parser* p) {
   fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
           p->current_token.col, msg);
   exit(2);
@@ -233,7 +233,8 @@ static ASTNode* finish_lambda_from_first_param(Parser* p,
 
   params.param_names = (char**)xrealloc(params.param_names, sizeof(char*) * 1);
   params.param_types = (Type**)xrealloc(params.param_types, sizeof(Type*) * 1);
-  params.param_symbols = (Symbol**)xrealloc(params.param_symbols, sizeof(Symbol*) * 1);
+  params.param_symbols =
+      (Symbol**)xrealloc(params.param_symbols, sizeof(Symbol*) * 1);
   params.param_names[0] = first_param_name;
   params.param_types[0] = first_type;
   params.param_symbols[0] = NULL;
@@ -266,7 +267,8 @@ static ASTNode* finish_lambda_from_first_param(Parser* p,
         params.param_names, sizeof(char*) * (params.param_count + 1));
     params.param_types = (Type**)xrealloc(
         params.param_types, sizeof(Type*) * (params.param_count + 1));
-    params.param_symbols = (Symbol**)xrealloc(params.param_symbols, sizeof(Symbol*) * (params.param_count + 1));
+    params.param_symbols = (Symbol**)xrealloc(
+        params.param_symbols, sizeof(Symbol*) * (params.param_count + 1));
     params.param_names[params.param_count] = pname;
     params.param_types[params.param_count] = ptype;
     params.param_symbols[params.param_count] = NULL;
@@ -404,7 +406,7 @@ static ASTNode* build_interp_string_node(const char* raw, int line) {
  * @brief Creates leaf ASTNode from current value token BEFORE next_token()
  * frees string_val
  */
-static ASTNode* create_leaf_node_from_token(Token* tok) {
+static ASTNode* create_leaf_node_from_token(const Token* tok) {
   switch (tok->type) {
     case TOK_INT_LIT:
       return ast_new_literal_int(tok->attribute.int_val, tok->line);
@@ -502,7 +504,7 @@ static bool is_end_of_expr(TokenType type, int paren_depth) {
   }
 }
 
-static OperatorKind map_binary_operator(TokenType tok_type, Parser* p) {
+static OperatorKind map_binary_operator(TokenType tok_type, const Parser* p) {
   switch (tok_type) {
     case TOK_PLUS:
       return OP_ADD;

@@ -485,14 +485,13 @@ Token get_next_token(Scanner *scanner) {
 
   // Main Finite State Machine (FSM)
   clear_buffer(scanner);
-  int c;
 
   while (1) {
     // Record position before reading the next character
     // Ensures whitespace doesn't shift the starting position of the token
     token.line = scanner->current_line;
     token.col = scanner->current_col;
-    c = next_char(scanner);
+    int c = next_char(scanner);
 
     switch (current_mode(scanner)) {
       case MODE_NORMAL:

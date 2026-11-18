@@ -37,7 +37,7 @@ static char* copy_string(const char* src) {
  * @param msg Error description
  * @param p Pointer to parser
  */
-static void parsing_error(const char* msg, Parser* p) {
+static void parsing_error(const char* msg, const Parser* p) {
   fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
           p->current_token.col, msg);
   exit(2);
@@ -253,7 +253,8 @@ static ParamList parse_param_list(Parser* p) {
                                       sizeof(char*) * (list.param_count + 1));
   list.param_types = (Type**)xrealloc(list.param_types,
                                       sizeof(Type*) * (list.param_count + 1));
-  list.param_symbols = (Symbol**)xrealloc(list.param_symbols, sizeof(Symbol*) * (list.param_count + 1));
+  list.param_symbols = (Symbol**)xrealloc(
+      list.param_symbols, sizeof(Symbol*) * (list.param_count + 1));
   list.param_names[list.param_count] = name;
   list.param_types[list.param_count] = type;
   list.param_symbols[list.param_count] = NULL;
@@ -278,7 +279,8 @@ static ParamList parse_param_list(Parser* p) {
                                         sizeof(char*) * (list.param_count + 1));
     list.param_types = (Type**)xrealloc(list.param_types,
                                         sizeof(Type*) * (list.param_count + 1));
-    list.param_symbols = (Symbol**)xrealloc(list.param_symbols, sizeof(Symbol*) * (list.param_count + 1));
+    list.param_symbols = (Symbol**)xrealloc(
+        list.param_symbols, sizeof(Symbol*) * (list.param_count + 1));
     list.param_names[list.param_count] = name;
     list.param_types[list.param_count] = type;
     list.param_symbols[list.param_count] = NULL;

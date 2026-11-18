@@ -46,7 +46,8 @@ static Type* create_primitive_type(TypeKind kind) {
 }
 
 static void register_builtin(ScopeStack* scope_stack, const char* name,
-                             TypeKind ret, int param_count, TypeKind* params) {
+                             TypeKind ret, int param_count,
+                             const TypeKind* params) {
   ParamList* param_lists = xmalloc(sizeof(ParamList) * 1);
   param_lists[0].param_count = param_count;
   if (param_count > 0) {
@@ -224,7 +225,7 @@ static void append_type_str(const Type* type, char* buf, size_t size,
   }
 }
 
-static char* type_to_string(Type* type) {
+static char* type_to_string(const Type* type) {
   if (type == NULL) {
     return NULL;
   }
@@ -266,7 +267,7 @@ static char* generate_var_name(ScopeStack* scope_stack, const char* name) {
 }
 
 static void register_function(ScopeStack* scope_stack, ASTNode* func_node,
-                              const char* key_name, Type* receiver_type) {
+                              const char* key_name, const Type* receiver_type) {
   FunctionInfo* info = xmalloc(sizeof(FunctionInfo));
 
   if (func_node->data.func_def.return_type != NULL) {
@@ -298,7 +299,7 @@ static void register_function(ScopeStack* scope_stack, ASTNode* func_node,
   func_node->symbol = symbol;
 
   if (receiver_type != NULL) {
-    char* type_string = type_to_string(receiver_type);
+    const char* type_string = type_to_string(receiver_type);
 
     char* key = xmalloc(strlen(type_string) + 1 + strlen(key_name) +
                         1);  // Int#multiply
@@ -312,7 +313,7 @@ static void register_function(ScopeStack* scope_stack, ASTNode* func_node,
 }
 
 static Symbol* register_param(ScopeStack* scope_stack, const char* name,
-                              Type* type, int line) {
+                              const Type* type, int line) {
   Symbol* param = xmalloc(sizeof(Symbol));
   param->type = clone_type(type);
   param->entry_type = VAL;
@@ -398,7 +399,7 @@ static void process_func_def(SemanticContext* semantic_context, ASTNode* node,
     int param_lists_count = node->data.func_def.list_count;
 
     for (int i = 0; i < param_lists_count; i++) {
-      ParamList* param_list = &node->data.func_def.param_lists[i];
+      const ParamList* param_list = &node->data.func_def.param_lists[i];
       int params_count = param_list->param_count;
 
       for (int j = 0; j < params_count; j++) {
@@ -429,7 +430,8 @@ static void process_func_def(SemanticContext* semantic_context, ASTNode* node,
 }
 
 static void process_ext_block(ASTNode** nodes, int nodes_count,
-                              Type* receiver_type, const char* receiver_name,
+                              const Type* receiver_type,
+                              const char* receiver_name,
                               ScopeStack* scope_stack) {
   for (int i = 0; i < nodes_count; i++) {
     if (nodes[i]->data.func_def.is_main) {
@@ -440,7 +442,7 @@ static void process_ext_block(ASTNode** nodes, int nodes_count,
     int param_lists_count = nodes[i]->data.func_def.list_count;
 
     for (int j = 0; j < param_lists_count; j++) {
-      ParamList* param_list = &nodes[i]->data.func_def.param_lists[j];
+      const ParamList* param_list = &nodes[i]->data.func_def.param_lists[j];
       int params_count = param_list->param_count;
 
       for (int k = 0; k < params_count; k++) {
@@ -518,8 +520,8 @@ static void check_argument_type(const Type* expected, ASTNode* argument,
 // Infers return type of a forward-called function on demand, or throws error 6
 // if recursive
 static void infer_function_on_demand(SemanticContext* semantic_context,
-                                     Symbol* sym, int call_line) {
-  FunctionInfo* info = sym->function_info;
+                                     const Symbol* sym, int call_line) {
+  const FunctionInfo* info = sym->function_info;
   if (info->return_type->kind != TYPE_UNINFERRED) {
     return;
   }
@@ -633,7 +635,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
     }
 
     case AST_UNARY_OP: {
-      Type* op_type =
+      const Type* op_type =
           analyze_expr(semantic_context, expression->data.unary_op.operand);
       if (expression->data.unary_op.op == OP_NEG) {
         if (!is_numeric(op_type->kind)) {
@@ -653,8 +655,8 @@ static Type* analyze_expr(SemanticContext* semantic_context,
     case AST_BIN_OP: {
       ASTNode* left_node = expression->data.bin_op.left;
       ASTNode* right_node = expression->data.bin_op.right;
-      Type* l = analyze_expr(semantic_context, left_node);
-      Type* r = analyze_expr(semantic_context, right_node);
+      const Type* l = analyze_expr(semantic_context, left_node);
+      const Type* r = analyze_expr(semantic_context, right_node);
       OperatorKind op = expression->data.bin_op.op;
 
       // String concatenation
@@ -760,7 +762,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         // Type check for arguments of the function's own parameter lists
         for (int i = 0; i < info->list_count; i++) {
           ArgList* arg_list = &expression->data.call.arg_lists[i];
-          ParamList* param_list = &info->param_lists[i];
+          const ParamList* param_list = &info->param_lists[i];
 
           if (arg_list->arg_count != param_list->param_count) {
             semantic_error(expression->line, 5,
@@ -769,7 +771,8 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           }
 
           for (int j = 0; j < arg_list->arg_count; j++) {
-            Type* arg_type = analyze_expr(semantic_context, arg_list->args[j]);
+            const Type* arg_type =
+                analyze_expr(semantic_context, arg_list->args[j]);
             check_argument_type(param_list->param_types[j], arg_list->args[j],
                                 arg_type, expression->line);
           }
@@ -798,7 +801,8 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           }
 
           for (int j = 0; j < arg_list->arg_count; j++) {
-            Type* arg_type = analyze_expr(semantic_context, arg_list->args[j]);
+            const Type* arg_type =
+                analyze_expr(semantic_context, arg_list->args[j]);
             check_argument_type(curr_type->param_types[j], arg_list->args[j],
                                 arg_type, expression->line);
           }
@@ -831,7 +835,8 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           }
 
           for (int j = 0; j < arg_list->arg_count; j++) {
-            Type* arg_type = analyze_expr(semantic_context, arg_list->args[j]);
+            const Type* arg_type =
+                analyze_expr(semantic_context, arg_list->args[j]);
             check_argument_type(curr_type->param_types[j], arg_list->args[j],
                                 arg_type, expression->line);
           }
@@ -845,9 +850,9 @@ static Type* analyze_expr(SemanticContext* semantic_context,
     }
 
     case AST_METHOD_CALL: {
-      Type* recv_type =
+      const Type* recv_type =
           analyze_expr(semantic_context, expression->data.call.receiver);
-      char* type_string = type_to_string(recv_type);
+      const char* type_string = type_to_string(recv_type);
       if (type_string == NULL) {
         semantic_error(expression->line, 6,
                        "invalid receiver type for method %s",
@@ -878,7 +883,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       // Type check for arguments
       for (int i = 0; i < info->list_count; i++) {
         ArgList* arg_list = &expression->data.call.arg_lists[i];
-        ParamList* param_list = &info->param_lists[i];
+        const ParamList* param_list = &info->param_lists[i];
 
         if (arg_list->arg_count != param_list->param_count) {
           semantic_error(expression->line, 5,
@@ -887,7 +892,8 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         }
 
         for (int j = 0; j < arg_list->arg_count; j++) {
-          Type* arg_type = analyze_expr(semantic_context, arg_list->args[j]);
+          const Type* arg_type =
+              analyze_expr(semantic_context, arg_list->args[j]);
           check_argument_type(param_list->param_types[j], arg_list->args[j],
                               arg_type, expression->line);
         }
@@ -915,7 +921,8 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         }
 
         for (int j = 0; j < arg_list->arg_count; j++) {
-          Type* arg_type = analyze_expr(semantic_context, arg_list->args[j]);
+          const Type* arg_type =
+              analyze_expr(semantic_context, arg_list->args[j]);
           check_argument_type(curr_type->param_types[j], arg_list->args[j],
                               arg_type, expression->line);
         }
@@ -949,7 +956,9 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       scope_push(semantic_context->scope_stack, false);
 
       for (int i = 0; i < params->param_count; i++) {
-        params->param_symbols[i] = register_param(semantic_context->scope_stack, params->param_names[i], params->param_types[i], expression->line);
+        params->param_symbols[i] = register_param(
+            semantic_context->scope_stack, params->param_names[i],
+            params->param_types[i], expression->line);
       }
 
       Type* body_return_type = NULL;
@@ -982,7 +991,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           }
         }
       } else {
-        Type* expr_type = analyze_expr(semantic_context, body);
+        const Type* expr_type = analyze_expr(semantic_context, body);
         body_return_type = clone_type(expr_type);
       }
 
@@ -1047,7 +1056,7 @@ static Symbol* register_variable(ASTNode* statement, const char* name,
 static void process_var_decl(SemanticContext* semantic_context,
                              ASTNode* statement, ScopeStack* scope_stack) {
   ASTNode* init_expr = statement->data.var_decl.init_expr;
-  Type* init_type = analyze_expr(semantic_context, init_expr);
+  const Type* init_type = analyze_expr(semantic_context, init_expr);
 
   if (statement->data.var_decl.declared_type == NULL) {
     if (init_expr != NULL && init_expr->kind == AST_IDENT &&
@@ -1095,7 +1104,7 @@ static void process_assign(SemanticContext* semantic_context,
                    statement->data.assign.target_name);
   }
 
-  Type* right_side =
+  const Type* right_side =
       analyze_expr(semantic_context, statement->data.assign.value_expr);
 
   // Check implicit conversion Int -> Double
@@ -1113,7 +1122,7 @@ static void process_assign(SemanticContext* semantic_context,
 
 static void process_if(SemanticContext* semantic_context, ASTNode* statement,
                        ScopeStack* scope_stack) {
-  Type* cond =
+  const Type* cond =
       analyze_expr(semantic_context, statement->data.if_stmt.condition);
 
   // Check if expression in condition returns Boolean value
@@ -1135,7 +1144,7 @@ static void process_if(SemanticContext* semantic_context, ASTNode* statement,
 
 static void process_while(SemanticContext* semantic_context, ASTNode* statement,
                           ScopeStack* scope_stack) {
-  Type* cond =
+  const Type* cond =
       analyze_expr(semantic_context, statement->data.while_stmt.condition);
 
   // Check if expression in condition returns Boolean value
@@ -1176,7 +1185,7 @@ static void process_return(SemanticContext* semantic_context,
     }
   } else {
     // RETURN with expression
-    Type* expression =
+    const Type* expression =
         analyze_expr(semantic_context, statement->data.ret_stmt.expr);
 
     // In a function with explicit return type Unit, return value is evaluated
@@ -1403,7 +1412,7 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node,
     strcpy(label, "$main");
   } else if (node->symbol->receiver_type != NULL) {
     // ext$Int$foo
-    char* type_string = type_to_string(node->symbol->receiver_type);
+    const char* type_string = type_to_string(node->symbol->receiver_type);
     int len =
         snprintf(NULL, 0, "ext$%s$%s", type_string, node->data.func_def.name);
     label = xmalloc(len + 1);
@@ -1422,15 +1431,19 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node,
 
   // Applies only for extension methods
   if (node->symbol->receiver_type != NULL && receiver_name != NULL) {
-    node->symbol->function_info->receiver_symbol = register_param(scope_stack, receiver_name, node->symbol->receiver_type, node->line);
+    node->symbol->function_info->receiver_symbol = register_param(
+        scope_stack, receiver_name, node->symbol->receiver_type, node->line);
   }
 
   // Register all param lists
   for (int i = 0; i < node->symbol->function_info->list_count; i++) {
-    ParamList* current_list = &node->symbol->function_info->param_lists[i];
+    const ParamList* current_list =
+        &node->symbol->function_info->param_lists[i];
 
     for (int j = 0; j < current_list->param_count; j++) {
-      current_list->param_symbols[j] = register_param(scope_stack, current_list->param_names[j], current_list->param_types[j], node->line);
+      current_list->param_symbols[j] =
+          register_param(scope_stack, current_list->param_names[j],
+                         current_list->param_types[j], node->line);
     }
   }
 
@@ -1441,7 +1454,8 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node,
         node->data.func_def.body->data.block.count, scope_stack, node->line);
   } else {
     // Otherwise evaluate the one-line expression
-    Type* body_type = analyze_expr(semantic_context, node->data.func_def.body);
+    const Type* body_type =
+        analyze_expr(semantic_context, node->data.func_def.body);
 
     if (semantic_context->current_function->return_type->kind ==
         TYPE_UNINFERRED) {

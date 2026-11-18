@@ -10,9 +10,9 @@
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
 
-#include <stdlib.h>
-#include <stdio.h>
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #define DEFAULT_TABLE_SIZE 31
 #define DEFAULT_STEP_SIZE 2
@@ -59,7 +59,7 @@ typedef struct {
   int list_count;
   ParamList* param_lists;
   char* codegen_label;
-  Symbol* receiver_symbol;    // NULL for regular functions
+  Symbol* receiver_symbol;  // NULL for regular functions
 } FunctionInfo;
 
 typedef struct Symbol {
@@ -71,7 +71,7 @@ typedef struct Symbol {
 
   // Specific attributes for functions and extension methods
   FunctionInfo* function_info;  // NULL for variables
-  Type* receiver_type;  // Only for extension method (otherwise NULL)
+  Type* receiver_type;          // Only for extension method (otherwise NULL)
 } Symbol;
 
 typedef struct {
@@ -88,7 +88,7 @@ typedef struct {
 
 void init_symtable(Symtable* table);
 bool symtable_append(Symtable* table, Symbol* symbol, char* name);
-SymtableSlot* symtable_search(Symtable* table, char* value);
+SymtableSlot* symtable_search(Symtable* table, const char* value);
 void symtable_dispose(Symtable* table);
 void symtable_free(Symtable* table);
 
