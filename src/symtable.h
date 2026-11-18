@@ -89,8 +89,8 @@ typedef struct {
 } SymtableSlot;
 
 typedef struct {
-    int             size;
-    int             occupied_slots;
+    size_t          size;
+    size_t          occupied_slots;
     SymtableSlot*   slots;
 } Symtable;
 
