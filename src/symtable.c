@@ -99,6 +99,7 @@ static void function_info_free(FunctionInfo* info) {
             }
             xfree(list->param_types);
             xfree(list->param_names);
+            xfree(list->param_symbols);
         }
         xfree(info->param_lists);
     }

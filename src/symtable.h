@@ -7,12 +7,12 @@
  * @author Radovan Psotný (xpsotnr00)
  */
 
+#ifndef SYMTABLE_H
+#define SYMTABLE_H
+
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdbool.h>
-
-#ifndef SYMTABLE_H
-#define SYMTABLE_H
 
 #define DEFAULT_TABLE_SIZE  31
 #define DEFAULT_STEP_SIZE   2
@@ -51,10 +51,13 @@ typedef struct Type {
     struct Type*    return_type;
 } Type;
 
+typedef struct Symbol Symbol;
+
 typedef struct {
-    int     param_count;
-    Type**  param_types;
-    char**  param_names; // Checking duplicate names
+    int             param_count;
+    Type**          param_types;
+    char**          param_names; // Checking duplicate names
+    Symbol**        param_symbols;
 } ParamList;
 
 typedef struct {
@@ -64,9 +67,10 @@ typedef struct {
     int         list_count;
     ParamList*  param_lists;
     char*       codegen_label;
+    Symbol*     receiver_symbol;    // NULL for regular functions
 } FunctionInfo;
 
-typedef struct {
+typedef struct Symbol {
     EntryType       entry_type;
     Type*           type;
     bool            is_declared;

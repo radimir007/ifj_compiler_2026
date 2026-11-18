@@ -194,7 +194,7 @@ static Type* parse_lambda_param_type(Parser *p) {
  * @brief Finishes parsing lambda parameters after first `id :` has been seen
  */
 static ASTNode* finish_lambda_from_first_param(Parser *p, char* first_param_name, int line) {
-    ParamList params = { .param_count = 0, .param_types = NULL, .param_names = NULL };
+    ParamList params = { .param_count = 0, .param_types = NULL, .param_names = NULL, .param_symbols = NULL };
 
     // Consume ':' of the first parameter
     next_token(p);
@@ -202,8 +202,10 @@ static ASTNode* finish_lambda_from_first_param(Parser *p, char* first_param_name
 
     params.param_names = (char**)xrealloc(params.param_names, sizeof(char*) * 1);
     params.param_types = (Type**)xrealloc(params.param_types, sizeof(Type*) * 1);
+    params.param_symbols = (Symbol**)xrealloc(params.param_symbols, sizeof(Symbol*) * 1);
     params.param_names[0] = first_param_name;
     params.param_types[0] = first_type;
+    params.param_symbols[0] = NULL;
     params.param_count = 1;
 
     while (p->current_token.type == TOK_COMMA) {
@@ -228,8 +230,10 @@ static ASTNode* finish_lambda_from_first_param(Parser *p, char* first_param_name
 
         params.param_names = (char**)xrealloc(params.param_names, sizeof(char*) * (params.param_count + 1));
         params.param_types = (Type**)xrealloc(params.param_types, sizeof(Type*) * (params.param_count + 1));
+        params.param_symbols = (Symbol**)xrealloc(params.param_symbols, sizeof(Symbol*) * (params.param_count + 1));
         params.param_names[params.param_count] = pname;
         params.param_types[params.param_count] = ptype;
+        params.param_symbols[params.param_count] = NULL;
         params.param_count++;
     }
 

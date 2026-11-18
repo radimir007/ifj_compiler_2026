@@ -50,6 +50,7 @@ static void ast_param_list_free(ParamList* list) {
     }
     xfree(list->param_types);
     xfree(list->param_names);
+    xfree(list->param_symbols);
 }
 
 static void print_indent(int indent) {
