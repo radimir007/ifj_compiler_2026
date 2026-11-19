@@ -10,9 +10,23 @@
  * @author Martin Viktor (xviktom00)
  */
 
-#include <stdio.h>
-#include <stdlib.h>
+#include "ast.h"
+#include "parser.h"
+#include "scanner.h"
+#include "semantic.h"
 
 int main(void) {
-    return 0;
+  Scanner scanner;
+  scanner_init(&scanner, stdin);
+
+  ASTNode* root_node = parse(&scanner);
+
+  ScopeStack scope_stack;
+  semantic_analyze(root_node, &scope_stack);
+
+  scope_stack_free(&scope_stack);
+  ast_free(root_node);
+  scanner_buffer_destroy(&scanner);
+
+  return 0;
 }

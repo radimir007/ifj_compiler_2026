@@ -1,9 +1,9 @@
 /**
  * Project: Implementace překladače imperativního jazyka IFJ26
- * 
+ *
  * @file expr_parser.h
  * @brief Header file for precedence expression parser
- * 
+ *
  * @author Markus Sedmák (xsedmam00)
  */
 
@@ -15,10 +15,11 @@
 
 /**
  * @brief Parses an expression using precedence syntactic analysis (bottom-up)
- * 
+ *
  * @param p Pointer to the parser structure
- * @return ASTNode* returns AST node on success, or terminates with exit code 2 on syntax error
+ * @return ASTNode* returns AST node on success, or terminates with exit code 2
+ * on syntax error
  */
-ASTNode* parse_expr(Parser *p);
+ASTNode* parse_expr(Parser* p);
 
-#endif // EXPR_PARSER_H
+#endif  // EXPR_PARSER_H

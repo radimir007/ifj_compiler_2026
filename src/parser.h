@@ -1,9 +1,9 @@
 /**
  * Project: Implementace překladače imperativního jazyka IFJ26
- * 
+ *
  * @file parser.h
  * @brief Header file for recursive descent syntax analyzer
- * 
+ *
  * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
  */
 
@@ -11,29 +11,30 @@
 #define PARSER_H
 #define LOOKAHEAD_MAX 4
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdbool.h>
+
 #include "ast.h"
 #include "scanner.h"
 #include "token.h"
 
 typedef struct {
-    Scanner *scanner;
-    Token current_token;
-    Token lookahead_buf[LOOKAHEAD_MAX];
-    int lookahead_count;
+  Scanner *scanner;
+  Token current_token;
+  Token lookahead_buf[LOOKAHEAD_MAX];
+  int lookahead_count;
 } Parser;
 
-ASTNode* parse(Scanner *scanner);
+ASTNode *parse(Scanner *scanner);
 void next_token(Parser *p);
 Token peek_token(Parser *p);
 Token peek_token_nth(Parser *p, int n);
 void check_token(Parser *p, TokenType expected, const char *err_msg);
 
-ASTNode* parse_call_or_tail(Parser *p, ASTNode* current_node);
-ASTNode* parse_lambda_body(Parser *p);
-ASTNode* parse_lambda_expr(Parser *p);
-ASTNode* parse_interp_body(Parser *p);
+ASTNode *parse_call_or_tail(Parser *p, ASTNode *current_node);
+ASTNode *parse_lambda_body(Parser *p);
+ASTNode *parse_lambda_expr(Parser *p);
+ASTNode *parse_interp_body(Parser *p);
 
-#endif // PARSER_H
+#endif  // PARSER_H
