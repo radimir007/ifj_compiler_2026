@@ -126,6 +126,8 @@ typedef struct ASTNode {
     struct {
       struct ASTNode*
           receiver;  // NULL for basic call, expression before dot for EXTKW
+      struct ASTNode*
+          callee_expr;  // NULL for basic call
       char* callee_name;  // Name of function/variable with LAMBDA
       int call_list_count;
       ArgList* arg_lists;
@@ -197,6 +199,7 @@ ASTNode* ast_new_return(ASTNode* expr, int line);
 
 // Expressions and calls
 ASTNode* ast_new_call(char* callee_name, int line);
+ASTNode* ast_new_expr_call(ASTNode* callee_expr, int line);
 ASTNode* ast_new_method_call(ASTNode* receiver, char* callee_name, int line);
 void ast_call_add_arglist(ASTNode* call_node, ASTNode** args, int arg_count);
 

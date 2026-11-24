@@ -512,9 +512,12 @@ ASTNode* parse_call_or_tail(Parser* p, ASTNode* current_node) {
     if (current_node->kind == AST_IDENT) {
       char* name = current_node->data.ident.name;
       int line = current_node->line;
-      free(current_node);  // free only wrapper, ownership of 'name' moves to
+      free(current_node); // free only wrapper, ownership of 'name' moves to
                            // AST_CALL
       current_node = ast_new_call(name, line);
+    } else if (current_node->kind != AST_CALL &&
+               current_node->kind != AST_METHOD_CALL) {
+      current_node = ast_new_expr_call(current_node, current_node->line);
     }
 
     next_token(p);  // consume '('

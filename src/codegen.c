@@ -405,6 +405,7 @@ static void collect_local_vars(CodegenContext *ctx, const ASTNode *node) {
     case AST_CALL:
     case AST_METHOD_CALL:
       collect_local_vars(ctx, node->data.call.receiver);
+      collect_local_vars(ctx, node->data.call.callee_expr);
       for (int i = 0; i < node->data.call.call_list_count; i++) {
         for (int j = 0; j < node->data.call.arg_lists[i].arg_count; j++) {
           collect_local_vars(ctx, node->data.call.arg_lists[i].args[j]);
@@ -953,43 +954,54 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
     }
 
     case AST_CALL: {
-      const Symbol *sym = node->symbol;
-      if (sym != NULL && sym->entry_type == FUNCTION) {
-        const FunctionInfo *info = sym->function_info;
-        char *label_copy = NULL;
-        if (info->codegen_label != NULL) {
-          label_copy = cg_strdup(info->codegen_label);
-        } else {
-          int len = snprintf(NULL, 0, "fn$%s", node->data.call.callee_name);
-          label_copy = (char *)xmalloc((size_t)len + 1);
-          snprintf(label_copy, (size_t)len + 1, "fn$%s",
-                   node->data.call.callee_name);
-        }
-
-        res = emit_call_lists(ctx, label_copy, node->data.call.arg_lists, 0,
-                              info->list_count, NULL);
-        xfree(label_copy);
-
-        // Support chained calls when a function returns a lambda:
-        // make()(arg1)(arg2)
-        for (int i = info->list_count; i < node->data.call.call_list_count;
-             i++) {
-          char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
-                                           i, i + 1, NULL);
-          xfree(res);
-          res = next_res;
-        }
-      } else {
-        // Calling a variable containing a lambda/function reference
-        const char *cg_name =
-            resolve_var_codegen_name(ctx, sym, node->data.call.callee_name);
-        res = make_lf_operand(cg_name);
-
+      if (node->data.call.callee_expr != NULL) {
+        res = gen_expr(ctx, node->data.call.callee_expr);
         for (int i = 0; i < node->data.call.call_list_count; i++) {
           char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
                                            i, i + 1, NULL);
           xfree(res);
           res = next_res;
+        }
+        break;
+      } else {
+        const Symbol *sym = node->symbol;
+        if (sym != NULL && sym->entry_type == FUNCTION) {
+          const FunctionInfo *info = sym->function_info;
+          char *label_copy = NULL;
+          if (info->codegen_label != NULL) {
+            label_copy = cg_strdup(info->codegen_label);
+          } else {
+            int len = snprintf(NULL, 0, "fn$%s", node->data.call.callee_name);
+            label_copy = (char *)xmalloc((size_t)len + 1);
+            snprintf(label_copy, (size_t)len + 1, "fn$%s",
+                     node->data.call.callee_name);
+          }
+  
+          res = emit_call_lists(ctx, label_copy, node->data.call.arg_lists, 0,
+                                info->list_count, NULL);
+          xfree(label_copy);
+  
+          // Support chained calls when a function returns a lambda:
+          // make()(arg1)(arg2)
+          for (int i = info->list_count; i < node->data.call.call_list_count;
+               i++) {
+            char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
+                                             i, i + 1, NULL);
+            xfree(res);
+            res = next_res;
+          }
+        } else {
+          // Calling a variable containing a lambda/function reference
+          const char *cg_name =
+              resolve_var_codegen_name(ctx, sym, node->data.call.callee_name);
+          res = make_lf_operand(cg_name);
+  
+          for (int i = 0; i < node->data.call.call_list_count; i++) {
+            char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
+                                             i, i + 1, NULL);
+            xfree(res);
+            res = next_res;
+          }
         }
       }
       break;

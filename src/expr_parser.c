@@ -73,7 +73,7 @@ static const char prec_table[11][11] = {
     /* &&  */ {'<', '<', '<', '<', '<', '>', '>', '<', '>', '<', '>'},
     /* ||  */ {'<', '<', '<', '<', '<', '<', '>', '<', '>', '<', '>'},
     /* (   */ {'<', '<', '<', '<', '<', '<', '<', '<', '=', '<', 'E'},
-    /* )   */ {'>', '>', '>', '>', 'E', '>', '>', 'E', '>', 'E', '>'},
+    /* )   */ {'>', '>', '>', '>', 'E', '>', '>', '>', '>', 'E', '>'},
     /* i   */ {'>', '>', '>', '>', 'E', '>', '>', 'E', '>', 'E', '>'},
     /* $   */ {'<', '<', '<', '<', '<', '<', '<', '<', 'E', '<', 'E'}};
 
@@ -557,6 +557,7 @@ static void verify_and_combine(expr_stack_t* stack, Parser* p) {
 
   int count = stack->top - marker_index;
   ASTNode* result_node = NULL;
+  bool is_paren = false;
 
   if (count == 1) {
     // Value: literal or variable
@@ -601,6 +602,7 @@ static void verify_and_combine(expr_stack_t* stack, Parser* p) {
         second.type == STACK_EXPR && third.type == STACK_SYMBOL &&
         third.symbol == SYM_RPAREN) {
       result_node = second.node;
+      is_paren = true;
     }
     // Binary operation: expression op expression
     else if (first.type == STACK_EXPR && second.type == STACK_SYMBOL &&
@@ -619,7 +621,8 @@ static void verify_and_combine(expr_stack_t* stack, Parser* p) {
 
   // Handle chained dot extension method calls on parenthesized expressions,
   // e.g., (a + b).twice
-  if (p->current_token.type == TOK_DOT) {
+  if (p->current_token.type == TOK_DOT ||
+      (is_paren && p->current_token.type == TOK_LPAREN)) {
     result_node = parse_call_or_tail(p, result_node);
   }
 
@@ -649,6 +652,7 @@ ASTNode* parse_expr(Parser* p) {
 
   int paren_depth = 0;
   bool expect_operand = true;
+  bool force_end_of_expr = false;
 
   while (true) {
     int top_index = expr_stack_top_symbol_index_finder(&stack);
@@ -674,6 +678,9 @@ ASTNode* parse_expr(Parser* p) {
               .param_count = 0, .param_types = NULL, .param_names = NULL};
           ASTNode* body = parse_lambda_body(p);
           node = ast_new_lambda(empty_params, body, lparen_line);
+          if (body->kind == AST_BLOCK && paren_depth == 0) {
+            force_end_of_expr = true;
+          }
         } else {
           // Unit literal: ()
           node = ast_new_literal_unit(lparen_line);
@@ -695,6 +702,10 @@ ASTNode* parse_expr(Parser* p) {
           // Lambda with parameters: (id: Type, ...) => body
           ASTNode* lambda_node =
               finish_lambda_from_first_param(p, id_name, lparen_line);
+          if (lambda_node->data.lambda.body->kind == AST_BLOCK &&
+              paren_depth == 0) {
+            force_end_of_expr = true;
+          }
           stack_item_t expr_item = {
               .type = STACK_EXPR, .line = lparen_line, .node = lambda_node};
           expr_stack_push(&stack, expr_item);
@@ -738,7 +749,8 @@ ASTNode* parse_expr(Parser* p) {
     }
 
     table_symbol_t current_symbol;
-    if (is_end_of_expr(p->current_token.type, paren_depth)) {
+    if (force_end_of_expr ||
+        is_end_of_expr(p->current_token.type, paren_depth)) {
       current_symbol = SYM_END;
     } else {
       bool is_valid = token_to_symbol(p->current_token.type, expect_operand,

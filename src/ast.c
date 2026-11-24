@@ -148,6 +148,12 @@ ASTNode* ast_new_call(char* callee_name, int line) {
   return node;
 }
 
+ASTNode* ast_new_expr_call(ASTNode* callee_expr, int line) {
+  ASTNode* node = ast_new_node(AST_CALL, line);
+  node->data.call.callee_expr = callee_expr;
+  return node;
+}
+
 ASTNode* ast_new_method_call(ASTNode* receiver, char* callee_name, int line) {
   ASTNode* node = ast_new_node(AST_METHOD_CALL, line);
   node->data.call.receiver = receiver;
@@ -306,6 +312,7 @@ void ast_free(ASTNode* node) {
     case AST_CALL:
     case AST_METHOD_CALL:
       ast_free(node->data.call.receiver);
+      ast_free(node->data.call.callee_expr);
       xfree(node->data.call.callee_name);
       if (node->data.call.arg_lists != NULL) {
         for (int i = 0; i < node->data.call.call_list_count; i++) {
