@@ -915,12 +915,9 @@ ASTNode* parse_lambda_expr(Parser* p) {
  */
 ASTNode* parse(Scanner* scanner) {
   Parser p;
+  memset(&p, 0, sizeof(Parser));
   p.scanner = scanner;
-  p.current_token.attribute.string_val = NULL;
-  p.lookahead_count = 0;
-  for (int i = 0; i < LOOKAHEAD_MAX; i++) {
-    p.lookahead_buf[i].attribute.string_val = NULL;
-  }
+  p.current_token.type = TOK_EOF;
   next_token(&p);
 
   check_prologue(&p);

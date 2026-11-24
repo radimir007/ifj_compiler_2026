@@ -748,6 +748,12 @@ ASTNode* parse_expr(Parser* p) {
       }
     }
 
+    // Reduce (expr) before handling chained extension method call `.method`
+    if (top_symbol == SYM_RPAREN && p->current_token.type == TOK_DOT) {
+      verify_and_combine(&stack, p);
+      continue;
+    }
+
     table_symbol_t current_symbol;
     if (force_end_of_expr ||
         is_end_of_expr(p->current_token.type, paren_depth)) {
