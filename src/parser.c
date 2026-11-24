@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "ast.h"
+#include "error.h"
 #include "expr_parser.h"
 #include "utils.h"
 
@@ -38,9 +39,7 @@ static char* copy_string(const char* src) {
  * @param p Pointer to parser
  */
 static void parsing_error(const char* msg, const Parser* p) {
-  fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
-          p->current_token.col, msg);
-  exit(ERR_SYNTAX);
+  raise_syntax_error(p->current_token.line, p->current_token.col, "%s\n", msg);
 }
 
 /**

@@ -9,6 +9,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include "error.h"
 
 #include "expr_parser.h"
 
@@ -148,9 +149,7 @@ static void expr_stack_insert_marker(expr_stack_t* stack) {
 }
 
 static void expr_error(const char* msg, const Parser* p) {
-  fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
-          p->current_token.col, msg);
-  exit(ERR_SYNTAX);
+  raise_syntax_error(p->current_token.line, p->current_token.col, "%s\n", msg);
 }
 
 /**
