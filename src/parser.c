@@ -660,10 +660,11 @@ static ASTNode* parse_block(Parser* p) {
  * @brief Rules 12 and 13: Parses function body (block or expression)
  *
  * @param p Pointer to parser
- * @return AST_BLOCK or expression ASTNode*
+ * @return AST_BLOCK or expression ASTNode* 
  */
 static ASTNode* parse_func_body(Parser* p) {
-  if (p->current_token.type == TOK_INDENT) {
+  if (p->current_token.type == TOK_NEWLINE) {
+    next_token(p);
     return parse_block(p);
   } else {
     return parse_expr(p);
@@ -692,7 +693,6 @@ static ASTNode* parse_func_def(Parser* p, bool is_main) {
   Type* ret_type = parse_optional_type(p);
 
   check_token(p, TOK_ASSIGN, "Expected '=' after function header");
-  skip_optional_newline(p);
   ASTNode* body = parse_func_body(p);
 
   return ast_new_func_def(func_name, is_main, ret_type, list_count, param_lists,
@@ -835,12 +835,9 @@ static void parse_top_level_list(Parser* p, ASTNode* program) {
 ASTNode* parse_lambda_body(Parser* p) {
   if (p->current_token.type == TOK_NEWLINE) {
     next_token(p);
-  }
-  if (p->current_token.type == TOK_INDENT) {
     return parse_block(p);
-  } else {
-    return parse_expr(p);
   }
+  return parse_expr(p);
 }
 
 /**
