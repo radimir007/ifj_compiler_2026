@@ -693,9 +693,19 @@ Token get_next_token(Scanner *scanner) {
             token.type = TOK_DOT;
             return token;
           }
-          case '@':
+          case '@': {
+            // Check if no whitespaces of any kind are present after TOK_AT
+            int next_c = next_char(scanner);
+            unget_char(scanner, next_c);
+            if (next_c == ' ' || next_c == '\t' || next_c == '\r' ||
+                next_c == '\n') {
+              raise_lexical_error(
+                  scanner->current_line,
+                  "whitespace is not allowed between '@' and 'main'");
+            }
             token.type = TOK_AT;
             return token;
+          }
         }
 
         // Identifiers, keywords, and interpolated string starts
