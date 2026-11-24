@@ -5,11 +5,11 @@
  * @brief Bottom-up precedence syntax analyzer for expressions with AST
  * construction
  *
- * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
+ * @author Markus Sedmak (xsedmam00)
+ * @author Radovan Psotny (xpsotnr00)
  */
 
 #define _POSIX_C_SOURCE 200809L
-
 #include "expr_parser.h"
 
 #include <ctype.h>
@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "ast.h"
+#include "error.h"
 #include "parser.h"
 #include "token.h"
 #include "utils.h"
@@ -148,9 +149,7 @@ static void expr_stack_insert_marker(expr_stack_t* stack) {
 }
 
 static void expr_error(const char* msg, const Parser* p) {
-  fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
-          p->current_token.col, msg);
-  exit(2);
+  raise_syntax_error(p->current_token.line, p->current_token.col, "%s\n", msg);
 }
 
 /**
@@ -298,13 +297,12 @@ static ASTNode* parse_embedded_expr(const char* expr_src, int line) {
             "Syntax Error (Line %d): Empty expression in string interpolation "
             "'${}'\n",
             line);
-    exit(2);
+    exit(ERR_SYNTAX);
   }
 
   FILE* f = fmemopen((void*)expr_src, len, "r");
   if (f == NULL) {
-    fprintf(stderr, "Internal Error: fmemopen failed\n");
-    exit(99);
+    die_internal("fmemopen failed\n");
   }
 
   // Create new sub-scanner for the expression inside

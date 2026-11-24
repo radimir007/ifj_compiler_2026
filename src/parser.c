@@ -4,7 +4,8 @@
  * @file parser.c
  * @brief Recursive descent syntax analyzer (LL parser) with AST construction
  *
- * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
+ * @author Markus Sedmak (xsedmam00)
+ * @author Radovan Psotny (xpsotnr00)
  */
 
 #include "parser.h"
@@ -14,6 +15,7 @@
 #include <string.h>
 
 #include "ast.h"
+#include "error.h"
 #include "expr_parser.h"
 #include "utils.h"
 
@@ -38,9 +40,7 @@ static char* copy_string(const char* src) {
  * @param p Pointer to parser
  */
 static void parsing_error(const char* msg, const Parser* p) {
-  fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
-          p->current_token.col, msg);
-  exit(2);
+  raise_syntax_error(p->current_token.line, p->current_token.col, "%s\n", msg);
 }
 
 /**

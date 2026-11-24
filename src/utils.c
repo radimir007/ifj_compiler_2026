@@ -1,3 +1,15 @@
+/**
+ * Project: Implementace prekladace imperativniho jazyka IFJ26
+ *
+ * @file utils.c
+ * @brief Helper functions used by multiple parts of compiler.
+ *
+ * @author Radovan Psotny (xpsotnr00)
+ * @author Markus Sedmak (xsedmam00)
+ * @author Jakub Glezl (xglezlj00)
+ * @author Martin Viktor (xviktom00)
+ */
+
 #include "utils.h"
 
 /**

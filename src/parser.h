@@ -4,7 +4,8 @@
  * @file parser.h
  * @brief Header file for recursive descent syntax analyzer
  *
- * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
+ * @author Markus Sedmak (xsedmam00)
+ * @author Radovan Psotný (xpsotnr00)
  */
 
 #ifndef PARSER_H
