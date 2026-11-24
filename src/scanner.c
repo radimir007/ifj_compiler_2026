@@ -683,9 +683,16 @@ Token get_next_token(Scanner *scanner) {
           case ';':
             token.type = TOK_SEMICOLON;
             return token;
-          case '.':
+          case '.': {
+            // Check if dot is not a start of double literal
+            int check_c = next_char(scanner);
+            unget_char(scanner, check_c);
+            if (check_c != EOF && isdigit(check_c)) {
+              break;
+            }
             token.type = TOK_DOT;
             return token;
+          }
           case '@':
             token.type = TOK_AT;
             return token;
