@@ -461,7 +461,7 @@ static void process_ext_block(ASTNode** nodes, int nodes_count,
           for (int m = 0; m < compared_count; m++) {
             if (strcmp(param_list->param_names[k],
                        compared_list->param_names[m]) == 0) {
-              semantic_error(nodes[i]->line, ERR_SEM_UNDEFINED,
+              semantic_error(nodes[i]->line, ERR_SEM_REDEFINITION,
                              "duplicate name for %d. parameter of method %s",
                              k + 1, nodes[i]->data.func_def.name);
             }
@@ -504,6 +504,11 @@ static void check_argument_type(const Type* expected, ASTNode* argument,
                                 const Type* actual, int line) {
   // Bulitin functions print() and toStr() accepts TYPE_ANY
   if (expected->kind == TYPE_ANY) {
+    // Check if argument isn't function
+    if (actual->kind == TYPE_FUNC) {
+      semantic_error(line, ERR_SEM_CALL,
+                     "incompatible argument type in function call");
+    }
     return;
   }
 
