@@ -40,7 +40,7 @@ static char* copy_string(const char* src) {
 static void parsing_error(const char* msg, const Parser* p) {
   fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
           p->current_token.col, msg);
-  exit(2);
+  exit(ERR_SYNTAX);
 }
 
 /**

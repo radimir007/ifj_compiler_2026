@@ -385,14 +385,14 @@ static void process_func_def(SemanticContext* semantic_context, ASTNode* node,
 
     if (node->data.func_def.list_count != 1 ||
         node->data.func_def.param_lists[0].param_count > 0) {
-      semantic_error(node->line, 5,
+      semantic_error(node->line, ERR_SEM_CALL,
                      "main function can have only one list of parameters, "
                      "which needs to be empty");
     }
 
     if (node->data.func_def.return_type != NULL &&
         node->data.func_def.return_type->kind != TYPE_UNIT) {
-      semantic_error(node->line, 6,
+      semantic_error(node->line, ERR_SEM_TYPE,
                      "main function needs to have return type of Unit");
     }
   } else {
@@ -412,7 +412,7 @@ static void process_func_def(SemanticContext* semantic_context, ASTNode* node,
           for (int l = 0; l < compared_count; l++) {
             if (strcmp(param_list->param_names[j],
                        compared_list->param_names[l]) == 0) {
-              semantic_error(node->line, 4,
+              semantic_error(node->line, ERR_SEM_REDEFINITION,
                              "duplicate name for parameter of function %s",
                              node->data.func_def.name);
             }
@@ -423,7 +423,7 @@ static void process_func_def(SemanticContext* semantic_context, ASTNode* node,
   }
 
   if (semantic_context->main_count > 1) {
-    semantic_error(node->line, 4, "multiple functions annotated as main");
+    semantic_error(node->line, ERR_SEM_REDEFINITION, "multiple functions annotated as main");
   }
 
   register_function(scope_stack, node, node->data.func_def.name, NULL);
@@ -435,7 +435,7 @@ static void process_ext_block(ASTNode** nodes, int nodes_count,
                               ScopeStack* scope_stack) {
   for (int i = 0; i < nodes_count; i++) {
     if (nodes[i]->data.func_def.is_main) {
-      semantic_error(nodes[i]->line, 10,
+      semantic_error(nodes[i]->line, ERR_SEM_OTHER,
                      "main is not allowed to be inside of block");
     }
 
@@ -447,7 +447,7 @@ static void process_ext_block(ASTNode** nodes, int nodes_count,
 
       for (int k = 0; k < params_count; k++) {
         if (strcmp(param_list->param_names[k], receiver_name) == 0) {
-          semantic_error(nodes[i]->line, 4,
+          semantic_error(nodes[i]->line, ERR_SEM_REDEFINITION,
                          "parameter of extension method cannot have the same "
                          "name as the receiver name");
         }
@@ -460,7 +460,7 @@ static void process_ext_block(ASTNode** nodes, int nodes_count,
           for (int m = 0; m < compared_count; m++) {
             if (strcmp(param_list->param_names[k],
                        compared_list->param_names[m]) == 0) {
-              semantic_error(nodes[i]->line, 4,
+              semantic_error(nodes[i]->line, ERR_SEM_UNDEFINED,
                              "duplicate name for %d. parameter of method %s",
                              k + 1, nodes[i]->data.func_def.name);
             }
@@ -513,7 +513,7 @@ static void check_argument_type(const Type* expected, ASTNode* argument,
   }
 
   if (!are_types_equal(expected, actual)) {
-    semantic_error(line, 5, "incompatible argument type in function call");
+    semantic_error(line, ERR_SEM_CALL, "incompatible argument type in function call");
   }
 }
 
@@ -530,7 +530,7 @@ static void infer_function_on_demand(SemanticContext* semantic_context,
   // the function is currently being analyzed on the call stack (direct or
   // mutual recursion)
   if (info->codegen_label != NULL || g_ast_root == NULL) {
-    semantic_error(call_line, 6,
+    semantic_error(call_line, ERR_SEM_TYPE,
                    "function called before its return type could be inferred");
   }
 
@@ -554,7 +554,7 @@ static void infer_function_on_demand(SemanticContext* semantic_context,
   }
 
   if (target_node == NULL) {
-    semantic_error(call_line, 6,
+    semantic_error(call_line, ERR_SEM_TYPE,
                    "function called before its return type could be inferred");
   }
 
@@ -625,7 +625,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         }
 
         semantic_error(
-            expression->line, 6,
+            expression->line, ERR_SEM_TYPE,
             "curried function %s cannot be used as a value without calling it",
             expression->data.ident.name);
       }
@@ -639,13 +639,13 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           analyze_expr(semantic_context, expression->data.unary_op.operand);
       if (expression->data.unary_op.op == OP_NEG) {
         if (!is_numeric(op_type->kind)) {
-          semantic_error(expression->line, 6,
+          semantic_error(expression->line, ERR_SEM_TYPE,
                          "unary minus requires Int or Double");
         }
         expression->inferred_type = create_primitive_type(op_type->kind);
       } else if (expression->data.unary_op.op == OP_NOT) {
         if (op_type->kind != TYPE_BOOL) {
-          semantic_error(expression->line, 6, "logical NOT requires Boolean");
+          semantic_error(expression->line, ERR_SEM_TYPE, "logical NOT requires Boolean");
         }
         expression->inferred_type = create_primitive_type(TYPE_BOOL);
       }
@@ -668,7 +668,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       // Arithmetic operators (+, -, *, /)
       if (op == OP_ADD || op == OP_SUB || op == OP_MUL || op == OP_DIV) {
         if (!is_numeric(l->kind) || !is_numeric(r->kind)) {
-          semantic_error(expression->line, 6,
+          semantic_error(expression->line, ERR_SEM_TYPE,
                          "incompatible operand types for arithmetic operator");
         }
         if (l->kind == TYPE_INT && r->kind == TYPE_INT) {
@@ -698,7 +698,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           }
           expression->inferred_type = create_primitive_type(TYPE_BOOL);
         } else {
-          semantic_error(expression->line, 6,
+          semantic_error(expression->line, ERR_SEM_TYPE,
                          "incompatible operand types for relational operator");
         }
         return expression->inferred_type;
@@ -714,7 +714,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
             right_node->needs_int2float = true;
           }
         } else if (!are_types_equal(l, r)) {
-          semantic_error(expression->line, 6,
+          semantic_error(expression->line, ERR_SEM_TYPE,
                          "incompatible operand types for equality operator");
         }
         expression->inferred_type = create_primitive_type(TYPE_BOOL);
@@ -724,7 +724,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       // Logical operators (&&, ||)
       if (op == OP_AND || op == OP_OR) {
         if (l->kind != TYPE_BOOL || r->kind != TYPE_BOOL) {
-          semantic_error(expression->line, 6,
+          semantic_error(expression->line, ERR_SEM_TYPE,
                          "logical operators require Boolean operands");
         }
         expression->inferred_type = create_primitive_type(TYPE_BOOL);
@@ -754,7 +754,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         if (expression->data.call.call_list_count < info->list_count ||
             (info->list_count == 0 &&
              expression->data.call.call_list_count > 0)) {
-          semantic_error(expression->line, 5,
+          semantic_error(expression->line, ERR_SEM_CALL,
                          "wrong number of parameter lists in call to %s",
                          expression->data.call.callee_name);
         }
@@ -765,7 +765,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           const ParamList* param_list = &info->param_lists[i];
 
           if (arg_list->arg_count != param_list->param_count) {
-            semantic_error(expression->line, 5,
+            semantic_error(expression->line, ERR_SEM_CALL,
                            "wrong number of arguments in call to %s",
                            expression->data.call.callee_name);
           }
@@ -788,14 +788,14 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         for (int i = info->list_count;
              i < expression->data.call.call_list_count; i++) {
           if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
-            semantic_error(expression->line, 5,
+            semantic_error(expression->line, ERR_SEM_CALL,
                            "wrong number of parameter lists in call to %s",
                            expression->data.call.callee_name);
           }
 
           ArgList* arg_list = &expression->data.call.arg_lists[i];
           if (arg_list->arg_count != curr_type->param_count) {
-            semantic_error(expression->line, 5,
+            semantic_error(expression->line, ERR_SEM_CALL,
                            "wrong number of arguments in call to %s",
                            expression->data.call.callee_name);
           }
@@ -816,7 +816,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         // Calling variable containing lambda (TYPE_FUNC), including chained
         // calls
         if (symbol->type == NULL || symbol->type->kind != TYPE_FUNC) {
-          semantic_error(expression->line, 6,
+          semantic_error(expression->line, ERR_SEM_TYPE,
                          "%s is not a function and cannot be called",
                          expression->data.call.callee_name);
         }
@@ -824,13 +824,13 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         Type* curr_type = symbol->type;
         for (int i = 0; i < expression->data.call.call_list_count; i++) {
           if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
-            semantic_error(expression->line, 5,
+            semantic_error(expression->line, ERR_SEM_CALL,
                            "lambda call expects a single argument list");
           }
 
           ArgList* arg_list = &expression->data.call.arg_lists[i];
           if (arg_list->arg_count != curr_type->param_count) {
-            semantic_error(expression->line, 5,
+            semantic_error(expression->line, ERR_SEM_CALL,
                            "wrong number of arguments in lambda call");
           }
 
@@ -854,7 +854,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
           analyze_expr(semantic_context, expression->data.call.receiver);
       const char* type_string = type_to_string(recv_type);
       if (type_string == NULL) {
-        semantic_error(expression->line, 6,
+        semantic_error(expression->line, ERR_SEM_TYPE,
                        "invalid receiver type for method %s",
                        expression->data.call.callee_name);
       }
@@ -875,7 +875,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       if (expression->data.call.call_list_count < info->list_count ||
           (info->list_count == 0 &&
            expression->data.call.call_list_count > 0)) {
-        semantic_error(expression->line, 5,
+        semantic_error(expression->line, ERR_SEM_CALL,
                        "wrong number of parameter lists in call to method %s",
                        expression->data.call.callee_name);
       }
@@ -886,7 +886,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         const ParamList* param_list = &info->param_lists[i];
 
         if (arg_list->arg_count != param_list->param_count) {
-          semantic_error(expression->line, 5,
+          semantic_error(expression->line, ERR_SEM_CALL,
                          "wrong number of arguments in call to method %s",
                          expression->data.call.callee_name);
         }
@@ -908,14 +908,14 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       for (int i = info->list_count; i < expression->data.call.call_list_count;
            i++) {
         if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
-          semantic_error(expression->line, 5,
+          semantic_error(expression->line, ERR_SEM_CALL,
                          "wrong number of parameter lists in call to method %s",
                          expression->data.call.callee_name);
         }
 
         ArgList* arg_list = &expression->data.call.arg_lists[i];
         if (arg_list->arg_count != curr_type->param_count) {
-          semantic_error(expression->line, 5,
+          semantic_error(expression->line, ERR_SEM_CALL,
                          "wrong number of arguments in call to method %s",
                          expression->data.call.callee_name);
         }
@@ -941,7 +941,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       for (int i = 0; i < params->param_count; i++) {
         for (int j = 0; j < i; j++) {
           if (strcmp(params->param_names[i], params->param_names[j]) == 0) {
-            semantic_error(expression->line, 4,
+            semantic_error(expression->line, ERR_SEM_REDEFINITION,
                            "duplicate parameter name %s in lambda",
                            params->param_names[i]);
           }
@@ -980,7 +980,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
             // If a block lambda ends with an if statement, all branches must
             // yield Unit
             if (!stmt_branches_yield_unit(last_item)) {
-              semantic_error(last_item->line, 6,
+              semantic_error(last_item->line, ERR_SEM_TYPE,
                              "invalid if statement at the end of lambda block");
             }
             body_return_type = create_primitive_type(TYPE_UNIT);
@@ -1063,7 +1063,7 @@ static void process_var_decl(SemanticContext* semantic_context,
         init_expr->symbol != NULL &&
         init_expr->symbol->entry_type == FUNCTION &&
         init_expr->symbol->function_info->list_count > 0) {
-      semantic_error(statement->line, 6,
+      semantic_error(statement->line, ERR_SEM_TYPE,
                      "regular function %s must be assigned to an explicitly "
                      "typed variable",
                      init_expr->data.ident.name);
@@ -1077,7 +1077,7 @@ static void process_var_decl(SemanticContext* semantic_context,
     } else if (!are_types_equal(init_type,
                                 statement->data.var_decl.declared_type)) {
       // If there was other type declared for variable, throw error
-      semantic_error(statement->line, 6,
+      semantic_error(statement->line, ERR_SEM_TYPE,
                      "assigning value of incompatible type to variable %s",
                      statement->data.var_decl.name);
     }
@@ -1095,12 +1095,12 @@ static void process_assign(SemanticContext* semantic_context,
 
   // Assigning function to a variable
   if (target->entry_type == FUNCTION) {
-    semantic_error(statement->line, 7, "cannot assign function to a variable");
+    semantic_error(statement->line, ERR_SEM_IMMUTABLE, "cannot assign function to a variable");
   }
 
   // Assigning value to immutable variable
   if (!target->is_mutable) {
-    semantic_error(statement->line, 7, "variable %s is not mutable",
+    semantic_error(statement->line, ERR_SEM_IMMUTABLE, "variable %s is not mutable",
                    statement->data.assign.target_name);
   }
 
@@ -1112,7 +1112,7 @@ static void process_assign(SemanticContext* semantic_context,
     statement->data.assign.value_expr->needs_int2float = true;
   } else if (!are_types_equal(right_side, target->type)) {
     // Otherwise check left and right type
-    semantic_error(statement->line, 6,
+    semantic_error(statement->line, ERR_SEM_TYPE,
                    "assigning value of incompatible type to variable %s",
                    statement->data.assign.target_name);
   }
@@ -1127,7 +1127,7 @@ static void process_if(SemanticContext* semantic_context, ASTNode* statement,
 
   // Check if expression in condition returns Boolean value
   if (cond->kind != TYPE_BOOL) {
-    semantic_error(statement->line, 6,
+    semantic_error(statement->line, ERR_SEM_TYPE,
                    "condition doesn't evaluate as Boolean value");
   }
 
@@ -1149,7 +1149,7 @@ static void process_while(SemanticContext* semantic_context, ASTNode* statement,
 
   // Check if expression in condition returns Boolean value
   if (cond->kind != TYPE_BOOL) {
-    semantic_error(statement->line, 6,
+    semantic_error(statement->line, ERR_SEM_TYPE,
                    "condition doesn't evaluate as Boolean value");
   }
 
@@ -1161,11 +1161,11 @@ static void process_return(SemanticContext* semantic_context,
                            ASTNode* statement) {
   // If we are in lambda, return error since lambda cannot have return statement
   if (semantic_context->in_lambda) {
-    semantic_error(statement->line, 10, "lambda cannot have return statement");
+    semantic_error(statement->line, ERR_SEM_OTHER, "lambda cannot have return statement");
   }
 
   if (!semantic_context->current_function->has_explicit_return_type) {
-    semantic_error(statement->line, 6,
+    semantic_error(statement->line, ERR_SEM_TYPE,
                    "return statement in function without explicit return type");
   }
 
@@ -1180,7 +1180,7 @@ static void process_return(SemanticContext* semantic_context,
                TYPE_UNIT) {
       // If function has different return type than TYPE_UNIT, throw error
       semantic_error(
-          statement->line, 6, "missing return expression of type %s",
+          statement->line, ERR_SEM_TYPE, "missing return expression of type %s",
           type_to_string(semantic_context->current_function->return_type));
     }
   } else {
@@ -1206,7 +1206,7 @@ static void process_return(SemanticContext* semantic_context,
                    expression,
                    semantic_context->current_function->return_type)) {
       // Incompatibility of declared return type and expression return type
-      semantic_error(statement->line, 6, "incompatible return type");
+      semantic_error(statement->line, ERR_SEM_TYPE, "incompatible return type");
     }
   }
 }
@@ -1255,7 +1255,7 @@ static void process_func_body(SemanticContext* semantic_context,
       xfree(current_function->return_type);
       current_function->return_type = create_primitive_type(TYPE_UNIT);
     } else if (current_function->return_type->kind != TYPE_UNIT) {
-      semantic_error(func_line, 6, "missing return value in non-Unit function");
+      semantic_error(func_line, ERR_SEM_TYPE, "missing return value in non-Unit function");
     }
     return;
   }
@@ -1282,7 +1282,7 @@ static void process_func_body(SemanticContext* semantic_context,
       current_function->return_type = create_primitive_type(TYPE_UNIT);
       return;
     }
-    semantic_error(last_item->line, 6,
+    semantic_error(last_item->line, ERR_SEM_TYPE,
                    "invalid if statement at the end of function");
   }
 
@@ -1311,7 +1311,7 @@ static void process_func_body(SemanticContext* semantic_context,
                !are_types_equal(last_item->inferred_type,
                                 current_function->return_type)) {
       semantic_error(
-          last_item->line, 6,
+          last_item->line, ERR_SEM_TYPE,
           "incompatible implicit return type at the end of function");
     }
   }
@@ -1472,7 +1472,7 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node,
                      body_type,
                      semantic_context->current_function->return_type)) {
         // Incompatibility of declared return type and expression return type
-        semantic_error(node->line, 6, "incompatible return type");
+        semantic_error(node->line, ERR_SEM_TYPE, "incompatible return type");
       }
     }
   }
@@ -1480,14 +1480,14 @@ static void decorate_func_def(SemanticContext* semantic_context, ASTNode* node,
   if (!node->symbol->function_info->has_explicit_return_type &&
       node->symbol->receiver_type == NULL &&
       ast_calls_func(node->data.func_def.body, node->data.func_def.name, 0)) {
-    semantic_error(node->line, 6,
+    semantic_error(node->line, ERR_SEM_TYPE,
                    "recursive function %s must have an explicit return type",
                    node->data.func_def.name);
   }
 
   if (node->data.func_def.is_main &&
       semantic_context->current_function->return_type->kind != TYPE_UNIT) {
-    semantic_error(node->line, 6,
+    semantic_error(node->line, ERR_SEM_TYPE,
                    "main function needs to have return type of Unit");
   }
 
@@ -1544,7 +1544,7 @@ void scope_insert(ScopeStack* scope_stack, Symbol* symbol, char* name,
   bool is_duplicate = !symtable_append(stack_top->symtable, symbol, name);
 
   if (is_duplicate) {
-    semantic_error(line, 4, "redefinition of variable %s", name);
+    semantic_error(line, ERR_SEM_REDEFINITION, "redefinition of variable %s", name);
   }
 }
 
@@ -1566,7 +1566,7 @@ Symbol* scope_lookup(ScopeStack* scope_stack, char* name, int line) {
     }
   }
 
-  semantic_error(line, 3, "undefined variable %s", name);
+  semantic_error(line, ERR_SEM_UNDEFINED, "undefined variable %s", name);
 
   return NULL;
 }
@@ -1661,7 +1661,7 @@ void semantic_analyze(ASTNode* ast_root, ScopeStack* scope_stack) {
 
   if (semantic_context.main_count == 0) {
     fprintf(stderr, "Semantic error: no function is annotated as main\n");
-    exit(3);
+    exit(ERR_SEM_UNDEFINED);
   }
 
   // Second, deep iteration - analysis of data types, function bodies etc.

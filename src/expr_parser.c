@@ -150,7 +150,7 @@ static void expr_stack_insert_marker(expr_stack_t* stack) {
 static void expr_error(const char* msg, const Parser* p) {
   fprintf(stderr, "Syntax Error (Line %d, Col %d): %s\n", p->current_token.line,
           p->current_token.col, msg);
-  exit(2);
+  exit(ERR_SYNTAX);
 }
 
 /**
@@ -298,13 +298,12 @@ static ASTNode* parse_embedded_expr(const char* expr_src, int line) {
             "Syntax Error (Line %d): Empty expression in string interpolation "
             "'${}'\n",
             line);
-    exit(2);
+    exit(ERR_SYNTAX);
   }
 
   FILE* f = fmemopen((void*)expr_src, len, "r");
   if (f == NULL) {
-    fprintf(stderr, "Internal Error: fmemopen failed\n");
-    exit(99);
+    die_internal("fmemopen failed\n");
   }
 
   // Create new sub-scanner for the expression inside
