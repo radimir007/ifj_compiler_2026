@@ -10,6 +10,7 @@
  */
 
 #include "error.h"
+
 #include "utils.h"
 
 void raise_lexical_error(int line, const char* format, ...) {

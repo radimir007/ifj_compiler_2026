@@ -9,8 +9,6 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
-#include "error.h"
-
 #include "expr_parser.h"
 
 #include <ctype.h>
@@ -20,6 +18,7 @@
 #include <string.h>
 
 #include "ast.h"
+#include "error.h"
 #include "parser.h"
 #include "token.h"
 #include "utils.h"

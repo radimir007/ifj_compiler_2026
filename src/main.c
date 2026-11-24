@@ -11,10 +11,10 @@
  */
 
 #include "ast.h"
+#include "codegen.h"
 #include "parser.h"
 #include "scanner.h"
 #include "semantic.h"
-#include "codegen.h"
 
 int main(void) {
   Scanner scanner;
@@ -30,6 +30,6 @@ int main(void) {
   scope_stack_free(&scope_stack);
   ast_free(root_node);
   scanner_buffer_destroy(&scanner);
-  
+
   return 0;
 }

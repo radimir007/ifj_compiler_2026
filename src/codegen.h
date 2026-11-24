@@ -10,13 +10,15 @@
 #ifndef CODEGEN_H
 #define CODEGEN_H
 
-#include <stdio.h>
 #include <stdbool.h>
+#include <stdio.h>
+
 #include "ast.h"
 #include "symtable.h"
 
 /**
- * @brief Generates IFJcode26 target code for the decorated AST and writes it to a stream.
+ * @brief Generates IFJcode26 target code for the decorated AST and writes it to
+ * a stream.
  *
  * Traverses the top-level program AST produced by the parser and decorated by
  * the semantic analyzer, emitting the runtime bootstrap, built-in routines,
@@ -34,4 +36,4 @@ void codegen_generate(ASTNode *ast_root, FILE *out);
  */
 void codegen(ASTNode *ast_root);
 
-#endif // CODEGEN_H
+#endif  // CODEGEN_H

@@ -301,7 +301,9 @@ static void skip_block_comment(Scanner *scanner, bool *contained_newline,
            check_trailing != EOF) {
       if (check_trailing != ' ' && check_trailing != '\t' &&
           check_trailing != '\r') {
-        raise_lexical_error(scanner->current_line, "unexpected characters after a block comment containing a newline");
+        raise_lexical_error(
+            scanner->current_line,
+            "unexpected characters after a block comment containing a newline");
       }
     }
     if (check_trailing == EOF) {
@@ -357,14 +359,16 @@ Token get_next_token(Scanner *scanner) {
       int next_c = next_char(scanner);
       if (next_c == '/') {
         if (saw_tab) {
-          raise_lexical_error(scanner->current_line, "tabulator used for indentation");
+          raise_lexical_error(scanner->current_line,
+                              "tabulator used for indentation");
         }
         while ((c = next_char(scanner)) != '\n' && c != EOF) {
         }
         break;
       } else if (next_c == '*') {
         if (saw_tab) {
-          raise_lexical_error(scanner->current_line, "tabulator used for indentation");
+          raise_lexical_error(scanner->current_line,
+                              "tabulator used for indentation");
         }
         saw_block_comment = true;
         bool contained_newline = false;
@@ -425,7 +429,8 @@ Token get_next_token(Scanner *scanner) {
 
     // Tabulator at the start of a non-empty line - Lexical Error 1
     if (saw_tab) {
-      raise_lexical_error(scanner->current_line, "tabulator used for indentation");
+      raise_lexical_error(scanner->current_line,
+                          "tabulator used for indentation");
     }
 
     // Valid character found (put it back for the main FSM)
@@ -438,7 +443,9 @@ Token get_next_token(Scanner *scanner) {
     if (scanner->paren_count > 0) {
       // Lines inside parentheses must be indented more than the logical line
       if (space_count <= current_level) {
-        raise_lexical_error(scanner->current_line, "lines inside parentheses must be indented more than the logical line");
+        raise_lexical_error(scanner->current_line,
+                            "lines inside parentheses must be indented more "
+                            "than the logical line");
       }
       // Do not emit INDENT/DEDENT tokens, proceed to the main FSM
     } else {
@@ -461,7 +468,8 @@ Token get_next_token(Scanner *scanner) {
         }
 
         if (space_count != current_indent(scanner)) {
-          raise_lexical_error(scanner->current_line, "inconsistent indentation level");
+          raise_lexical_error(scanner->current_line,
+                              "inconsistent indentation level");
         }
 
         if (dedents_to_emit > 0) {
@@ -616,7 +624,8 @@ Token get_next_token(Scanner *scanner) {
             return token;
           } else {
             unget_char(scanner, next_c);
-            raise_lexical_error(scanner->current_line, "unexpected character '&'. Expected '&&'.");
+            raise_lexical_error(scanner->current_line,
+                                "unexpected character '&'. Expected '&&'.");
           }
         }
 
@@ -628,7 +637,8 @@ Token get_next_token(Scanner *scanner) {
             return token;
           } else {
             unget_char(scanner, next_c);
-            raise_lexical_error(scanner->current_line, "unexpected character '|'. Expected '||'.");
+            raise_lexical_error(scanner->current_line,
+                                "unexpected character '|'. Expected '||'.");
           }
         }
 
@@ -725,7 +735,8 @@ Token get_next_token(Scanner *scanner) {
 
           // Underscore alone is not a valid identifier
           if (strcmp(scanner->buffer, "_") == 0) {
-            raise_lexical_error(scanner->current_line, "underscore alone is not a valid identifier");
+            raise_lexical_error(scanner->current_line,
+                                "underscore alone is not a valid identifier");
           }
 
           token.type = check_keyword(scanner->buffer);
@@ -762,7 +773,8 @@ Token get_next_token(Scanner *scanner) {
               append_to_buffer(scanner, c);
               int next_c = next_char(scanner);
               if (isdigit(next_c)) {
-                raise_lexical_error(scanner->current_line, "non-zero literal cannot start with zero");
+                raise_lexical_error(scanner->current_line,
+                                    "non-zero literal cannot start with zero");
               }
               unget_char(scanner, next_c);
             } else {
@@ -775,12 +787,15 @@ Token get_next_token(Scanner *scanner) {
                   last_was_underscore = false;
                 } else if (next_c == '_') {
                   if (last_was_underscore)
-                    raise_lexical_error(scanner->current_line, "multiple consecutive underscores");
+                    raise_lexical_error(scanner->current_line,
+                                        "multiple consecutive underscores");
                   append_to_buffer(scanner, next_c);
                   last_was_underscore = true;
                 } else {
                   if (last_was_underscore)
-                    raise_lexical_error(scanner->current_line, "number part cannot end with underscore");
+                    raise_lexical_error(
+                        scanner->current_line,
+                        "number part cannot end with underscore");
                   unget_char(scanner, next_c);
                   break;
                 }
@@ -808,12 +823,15 @@ Token get_next_token(Scanner *scanner) {
                     last_was_underscore = false;
                   } else if (frac_c == '_') {
                     if (last_was_underscore)
-                      raise_lexical_error(scanner->current_line, "multiple underscores in fraction");
+                      raise_lexical_error(scanner->current_line,
+                                          "multiple underscores in fraction");
                     append_to_buffer(scanner, frac_c);
                     last_was_underscore = true;
                   } else {
                     if (last_was_underscore)
-                      raise_lexical_error(scanner->current_line, "fractional part ends with underscore");
+                      raise_lexical_error(
+                          scanner->current_line,
+                          "fractional part ends with underscore");
                     unget_char(scanner, frac_c);
                     break;
                   }
@@ -836,12 +854,14 @@ Token get_next_token(Scanner *scanner) {
                 last_was_underscore = false;
               } else if (frac_c == '_') {
                 if (last_was_underscore)
-                  raise_lexical_error(scanner->current_line, "multiple underscores in fraction");
+                  raise_lexical_error(scanner->current_line,
+                                      "multiple underscores in fraction");
                 append_to_buffer(scanner, frac_c);
                 last_was_underscore = true;
               } else {
                 if (last_was_underscore)
-                  raise_lexical_error(scanner->current_line, "fractional part ends with underscore");
+                  raise_lexical_error(scanner->current_line,
+                                      "fractional part ends with underscore");
                 unget_char(scanner, frac_c);
                 break;
               }
@@ -871,18 +891,21 @@ Token get_next_token(Scanner *scanner) {
                 last_was_underscore = false;
               } else if (exp_c == '_') {
                 if (!has_digit || last_was_underscore)
-                  raise_lexical_error(scanner->current_line, "invalid underscore in exponent");
+                  raise_lexical_error(scanner->current_line,
+                                      "invalid underscore in exponent");
                 append_to_buffer(scanner, exp_c);
                 last_was_underscore = true;
               } else {
                 if (last_was_underscore)
-                  raise_lexical_error(scanner->current_line, "exponent ends with underscore");
+                  raise_lexical_error(scanner->current_line,
+                                      "exponent ends with underscore");
                 unget_char(scanner, exp_c);
                 break;
               }
             }
             if (!has_digit) {
-              raise_lexical_error(scanner->current_line, "exponent must have at least one digit");
+              raise_lexical_error(scanner->current_line,
+                                  "exponent must have at least one digit");
             }
           } else {
             unget_char(scanner, next_c);
@@ -894,13 +917,16 @@ Token get_next_token(Scanner *scanner) {
             is_double = true;
             int after_suffix = next_char(scanner);
             if (isalnum(after_suffix) || after_suffix == '_') {
-              raise_lexical_error(scanner->current_line, "invalid suffix for numeric literal");
+              raise_lexical_error(scanner->current_line,
+                                  "invalid suffix for numeric literal");
             }
             unget_char(scanner, after_suffix);
           } else if (next_c == 'f' || next_c == 'F') {
-            raise_lexical_error(scanner->current_line, "suffix f/F is not supported");
+            raise_lexical_error(scanner->current_line,
+                                "suffix f/F is not supported");
           } else if (isalpha(next_c) || next_c == '_') {
-            raise_lexical_error(scanner->current_line, "invalid suffix for numeric literal");
+            raise_lexical_error(scanner->current_line,
+                                "invalid suffix for numeric literal");
           } else {
             unget_char(scanner, next_c);
           }
@@ -937,7 +963,8 @@ Token get_next_token(Scanner *scanner) {
               while (1) {
                 int str_c = next_char(scanner);
                 if (str_c == EOF) {
-                  raise_lexical_error(scanner->current_line, "unterminated multi-line string");
+                  raise_lexical_error(scanner->current_line,
+                                      "unterminated multi-line string");
                 }
 
                 // Lookahead for closing """
@@ -977,7 +1004,8 @@ Token get_next_token(Scanner *scanner) {
               int str_c = next_char(scanner);
               // Unescaped newline is an error in single-line strings
               if (str_c == EOF || str_c == '\n') {
-                raise_lexical_error(scanner->current_line, "unterminated string or unescaped newline");
+                raise_lexical_error(scanner->current_line,
+                                    "unterminated string or unescaped newline");
               }
               if (str_c == '"') {
                 break;
@@ -1003,7 +1031,9 @@ Token get_next_token(Scanner *scanner) {
                     append_to_buffer(scanner, '\\');
                     break;
                   default:
-                    raise_lexical_error(scanner->current_line, "invalid escape sequence '\\%c'", esc_c);
+                    raise_lexical_error(scanner->current_line,
+                                        "invalid escape sequence '\\%c'",
+                                        esc_c);
                 }
               } else {
                 append_to_buffer(scanner, str_c);
@@ -1024,7 +1054,9 @@ Token get_next_token(Scanner *scanner) {
         // is
         if (scanner->buffer_length == 0) {
           if (c == EOF || c == '\n') {
-            raise_lexical_error(scanner->current_line, "unterminated interpolated string or unescaped newline");
+            raise_lexical_error(
+                scanner->current_line,
+                "unterminated interpolated string or unescaped newline");
           }
           if (c == '"') {
             // End of the interpolated string
@@ -1052,7 +1084,9 @@ Token get_next_token(Scanner *scanner) {
               token.type = TOK_DOLLAR;
               return token;
             } else {
-              raise_lexical_error(scanner->current_line, "invalid usage of '$' in interpolated string");
+              raise_lexical_error(
+                  scanner->current_line,
+                  "invalid usage of '$' in interpolated string");
             }
           } else if (c == '\\') {
             // Process escape sequences for single-line strings
@@ -1074,7 +1108,8 @@ Token get_next_token(Scanner *scanner) {
                 append_to_buffer(scanner, '\\');
                 break;
               default:
-                raise_lexical_error(scanner->current_line, "invalid escape sequence '\\%c'", esc_c);
+                raise_lexical_error(scanner->current_line,
+                                    "invalid escape sequence '\\%c'", esc_c);
             }
           } else {
             // Regular character
@@ -1088,7 +1123,9 @@ Token get_next_token(Scanner *scanner) {
           c = next_char(scanner);
 
           if (c == EOF || c == '\n') {
-            raise_lexical_error(scanner->current_line, "unterminated interpolated string or unescaped newline");
+            raise_lexical_error(
+                scanner->current_line,
+                "unterminated interpolated string or unescaped newline");
           }
 
           if (c == '"' || c == '$') {
@@ -1117,7 +1154,8 @@ Token get_next_token(Scanner *scanner) {
                 append_to_buffer(scanner, '\\');
                 break;
               default:
-                raise_lexical_error(scanner->current_line, "Invalid escape sequence '\\%c'", esc_c);
+                raise_lexical_error(scanner->current_line,
+                                    "Invalid escape sequence '\\%c'", esc_c);
             }
           } else {
             append_to_buffer(scanner, c);
@@ -1135,7 +1173,8 @@ Token get_next_token(Scanner *scanner) {
       case MODE_ISTRING_MULTI:
         if (scanner->buffer_length == 0) {
           if (c == EOF) {
-            raise_lexical_error(scanner->current_line, "unterminated multi-line interpolated string");
+            raise_lexical_error(scanner->current_line,
+                                "unterminated multi-line interpolated string");
           }
           if (c == '"') {
             int q2 = next_char(scanner);
@@ -1166,7 +1205,9 @@ Token get_next_token(Scanner *scanner) {
               token.type = TOK_DOLLAR;
               return token;
             } else {
-              raise_lexical_error(scanner->current_line, "invalid usage of '$' in interpolated string");
+              raise_lexical_error(
+                  scanner->current_line,
+                  "invalid usage of '$' in interpolated string");
             }
           } else {
             // Multi-line strings do not process escape sequences
@@ -1178,7 +1219,8 @@ Token get_next_token(Scanner *scanner) {
           c = next_char(scanner);
 
           if (c == EOF) {
-            raise_lexical_error(scanner->current_line, "unterminated multi-line interpolated string");
+            raise_lexical_error(scanner->current_line,
+                                "unterminated multi-line interpolated string");
           }
 
           if (c == '$') {
@@ -1228,7 +1270,8 @@ Token get_next_token(Scanner *scanner) {
 
           // Underscore alone is not a valid identifier in interpolation
           if (strcmp(scanner->buffer, "_") == 0) {
-            raise_lexical_error(scanner->current_line, "underscore alone is not a valid identifier");
+            raise_lexical_error(scanner->current_line,
+                                "underscore alone is not a valid identifier");
           }
 
           // Immediately return to the previous interpolated string mode
@@ -1242,7 +1285,8 @@ Token get_next_token(Scanner *scanner) {
           return token;
         }
 
-        raise_lexical_error(scanner->current_line, "expected identifier after '$'");
+        raise_lexical_error(scanner->current_line,
+                            "expected identifier after '$'");
     }
 
     // If a character falls through without returning a token, it's an error

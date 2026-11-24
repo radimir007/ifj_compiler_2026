@@ -423,7 +423,8 @@ static void process_func_def(SemanticContext* semantic_context, ASTNode* node,
   }
 
   if (semantic_context->main_count > 1) {
-    semantic_error(node->line, ERR_SEM_REDEFINITION, "multiple functions annotated as main");
+    semantic_error(node->line, ERR_SEM_REDEFINITION,
+                   "multiple functions annotated as main");
   }
 
   register_function(scope_stack, node, node->data.func_def.name, NULL);
@@ -513,7 +514,8 @@ static void check_argument_type(const Type* expected, ASTNode* argument,
   }
 
   if (!are_types_equal(expected, actual)) {
-    semantic_error(line, ERR_SEM_CALL, "incompatible argument type in function call");
+    semantic_error(line, ERR_SEM_CALL,
+                   "incompatible argument type in function call");
   }
 }
 
@@ -645,7 +647,8 @@ static Type* analyze_expr(SemanticContext* semantic_context,
         expression->inferred_type = create_primitive_type(op_type->kind);
       } else if (expression->data.unary_op.op == OP_NOT) {
         if (op_type->kind != TYPE_BOOL) {
-          semantic_error(expression->line, ERR_SEM_TYPE, "logical NOT requires Boolean");
+          semantic_error(expression->line, ERR_SEM_TYPE,
+                         "logical NOT requires Boolean");
         }
         expression->inferred_type = create_primitive_type(TYPE_BOOL);
       }
@@ -1095,12 +1098,14 @@ static void process_assign(SemanticContext* semantic_context,
 
   // Assigning function to a variable
   if (target->entry_type == FUNCTION) {
-    semantic_error(statement->line, ERR_SEM_IMMUTABLE, "cannot assign function to a variable");
+    semantic_error(statement->line, ERR_SEM_IMMUTABLE,
+                   "cannot assign function to a variable");
   }
 
   // Assigning value to immutable variable
   if (!target->is_mutable) {
-    semantic_error(statement->line, ERR_SEM_IMMUTABLE, "variable %s is not mutable",
+    semantic_error(statement->line, ERR_SEM_IMMUTABLE,
+                   "variable %s is not mutable",
                    statement->data.assign.target_name);
   }
 
@@ -1161,7 +1166,8 @@ static void process_return(SemanticContext* semantic_context,
                            ASTNode* statement) {
   // If we are in lambda, return error since lambda cannot have return statement
   if (semantic_context->in_lambda) {
-    semantic_error(statement->line, ERR_SEM_OTHER, "lambda cannot have return statement");
+    semantic_error(statement->line, ERR_SEM_OTHER,
+                   "lambda cannot have return statement");
   }
 
   if (!semantic_context->current_function->has_explicit_return_type) {
@@ -1255,7 +1261,8 @@ static void process_func_body(SemanticContext* semantic_context,
       xfree(current_function->return_type);
       current_function->return_type = create_primitive_type(TYPE_UNIT);
     } else if (current_function->return_type->kind != TYPE_UNIT) {
-      semantic_error(func_line, ERR_SEM_TYPE, "missing return value in non-Unit function");
+      semantic_error(func_line, ERR_SEM_TYPE,
+                     "missing return value in non-Unit function");
     }
     return;
   }
@@ -1544,7 +1551,8 @@ void scope_insert(ScopeStack* scope_stack, Symbol* symbol, char* name,
   bool is_duplicate = !symtable_append(stack_top->symtable, symbol, name);
 
   if (is_duplicate) {
-    semantic_error(line, ERR_SEM_REDEFINITION, "redefinition of variable %s", name);
+    semantic_error(line, ERR_SEM_REDEFINITION, "redefinition of variable %s",
+                   name);
   }
 }
 
