@@ -4,7 +4,7 @@
  * @file semantic.c
  * @brief Implementation of the semantic analyzer
  *
- * @author Radovan Psotný (xpsotnr00), Jakub Glezl (xglezlj00)
+ * @author Radovan Psotny (xpsotnr00), Jakub Glezl (xglezlj00)
  */
 
 #include "semantic.h"

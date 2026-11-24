@@ -4,9 +4,9 @@
  * @file error.h
  * @brief Header file for error handling helpers
  *
- * @author Radovan Psotný (xpsotnr00)
- * @author Markus Sedmák (xsedmam00)
- * @author Jakub Glézl (xglezlj00)
+ * @author Radovan Psotny (xpsotnr00)
+ * @author Markus Sedmak (xsedmam00)
+ * @author Jakub Glezl (xglezlj00)
  */
 
 #ifndef ERROR_H

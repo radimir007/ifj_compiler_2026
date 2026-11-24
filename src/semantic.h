@@ -4,7 +4,7 @@
  * @file semantic.h
  * @brief Header file for the semantic analyzer
  *
- * @author Radovan Psotný (xpsotnr00)
+ * @author Radovan Psotny (xpsotnr00)
  */
 
 #ifndef SEMANTIC_H

@@ -4,7 +4,7 @@
  * @file ast.c
  * @brief Functions above AST structure
  *
- * @author Radovan Psotný (xpsotnr00)
+ * @author Radovan Psotny (xpsotnr00)
  */
 
 #include "ast.h"

@@ -5,7 +5,8 @@
  * @brief Bottom-up precedence syntax analyzer for expressions with AST
  * construction
  *
- * @author Markus Sedmák (xsedmam00), Radovan Psotný (xpsotnr00)
+ * @author Markus Sedmak (xsedmam00)
+ * @author Radovan Psotny (xpsotnr00)
  */
 
 #define _POSIX_C_SOURCE 200809L

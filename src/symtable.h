@@ -4,7 +4,7 @@
  * @file symtable.h
  * @brief Symtable structure definition
  *
- * @author Radovan Psotný (xpsotnr00)
+ * @author Radovan Psotny (xpsotnr00)
  */
 
 #ifndef SYMTABLE_H

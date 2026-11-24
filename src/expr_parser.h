@@ -4,7 +4,7 @@
  * @file expr_parser.h
  * @brief Header file for precedence expression parser
  *
- * @author Markus Sedmák (xsedmam00)
+ * @author Markus Sedmak (xsedmam00)
  */
 
 #ifndef EXPR_PARSER_H

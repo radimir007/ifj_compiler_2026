@@ -4,7 +4,7 @@
  * @file ast.h
  * @brief Definition of AST (Abstract Syntax Tree) structure
  *
- * @author Radovan Psotný (xpsotnr00)
+ * @author Radovan Psotny (xpsotnr00)
  */
 
 #ifndef AST_H
