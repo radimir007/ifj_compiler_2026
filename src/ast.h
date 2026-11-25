@@ -126,9 +126,8 @@ typedef struct ASTNode {
     struct {
       struct ASTNode*
           receiver;  // NULL for basic call, expression before dot for EXTKW
-      struct ASTNode*
-          callee_expr;  // NULL for basic call
-      char* callee_name;  // Name of function/variable with LAMBDA
+      struct ASTNode* callee_expr;  // NULL for basic call
+      char* callee_name;            // Name of function/variable with LAMBDA
       int call_list_count;
       ArgList* arg_lists;
     } call;

@@ -787,10 +787,10 @@ static Type* analyze_expr(SemanticContext* semantic_context,
             scope_lookup(semantic_context->scope_stack,
                          expression->data.call.callee_name, expression->line);
         expression->symbol = symbol;
-  
+
         if (symbol->entry_type == FUNCTION) {
           FunctionInfo* info = symbol->function_info;
-  
+
           // Parameterless functions (list_count == 0) cannot be called with ()
           if (expression->data.call.call_list_count < info->list_count ||
               (info->list_count == 0 &&
@@ -799,18 +799,18 @@ static Type* analyze_expr(SemanticContext* semantic_context,
                            "wrong number of parameter lists in call to %s",
                            expression->data.call.callee_name);
           }
-  
+
           // Type check for arguments of the function's own parameter lists
           for (int i = 0; i < info->list_count; i++) {
             ArgList* arg_list = &expression->data.call.arg_lists[i];
             const ParamList* param_list = &info->param_lists[i];
-  
+
             if (arg_list->arg_count != param_list->param_count) {
               semantic_error(expression->line, ERR_SEM_CALL,
                              "wrong number of arguments in call to %s",
                              expression->data.call.callee_name);
             }
-  
+
             for (int j = 0; j < arg_list->arg_count; j++) {
               const Type* arg_type =
                   analyze_expr(semantic_context, arg_list->args[j]);
@@ -818,11 +818,12 @@ static Type* analyze_expr(SemanticContext* semantic_context,
                                   arg_type, expression->line);
             }
           }
-  
+
           if (info->return_type->kind == TYPE_UNINFERRED) {
-            infer_function_on_demand(semantic_context, symbol, expression->line);
+            infer_function_on_demand(semantic_context, symbol,
+                                     expression->line);
           }
-  
+
           // Support chained calls when a function returns a lambda (e.g.
           // make()(5))
           Type* curr_type = info->return_type;
@@ -833,24 +834,24 @@ static Type* analyze_expr(SemanticContext* semantic_context,
                              "wrong number of parameter lists in call to %s",
                              expression->data.call.callee_name);
             }
-  
+
             ArgList* arg_list = &expression->data.call.arg_lists[i];
             if (arg_list->arg_count != curr_type->param_count) {
               semantic_error(expression->line, ERR_SEM_CALL,
                              "wrong number of arguments in call to %s",
                              expression->data.call.callee_name);
             }
-  
+
             for (int j = 0; j < arg_list->arg_count; j++) {
               const Type* arg_type =
                   analyze_expr(semantic_context, arg_list->args[j]);
               check_argument_type(curr_type->param_types[j], arg_list->args[j],
                                   arg_type, expression->line);
             }
-  
+
             curr_type = curr_type->return_type;
           }
-  
+
           expression->inferred_type = clone_type(curr_type);
           return expression->inferred_type;
         } else {
@@ -861,30 +862,30 @@ static Type* analyze_expr(SemanticContext* semantic_context,
                            "%s is not a function and cannot be called",
                            expression->data.call.callee_name);
           }
-  
+
           Type* curr_type = symbol->type;
           for (int i = 0; i < expression->data.call.call_list_count; i++) {
             if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
               semantic_error(expression->line, ERR_SEM_CALL,
                              "lambda call expects a single argument list");
             }
-  
+
             ArgList* arg_list = &expression->data.call.arg_lists[i];
             if (arg_list->arg_count != curr_type->param_count) {
               semantic_error(expression->line, ERR_SEM_CALL,
                              "wrong number of arguments in lambda call");
             }
-  
+
             for (int j = 0; j < arg_list->arg_count; j++) {
               const Type* arg_type =
                   analyze_expr(semantic_context, arg_list->args[j]);
               check_argument_type(curr_type->param_types[j], arg_list->args[j],
                                   arg_type, expression->line);
             }
-  
+
             curr_type = curr_type->return_type;
           }
-  
+
           expression->inferred_type = clone_type(curr_type);
           return expression->inferred_type;
         }

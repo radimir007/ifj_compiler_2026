@@ -444,8 +444,8 @@ Token get_next_token(Scanner *scanner) {
       // Lines inside parentheses must be indented more than the logical line
       if (space_count <= current_level) {
         raise_syntax_error(scanner->current_line, scanner->current_col,
-                            "lines inside parentheses must be indented more "
-                            "than the logical line");
+                           "lines inside parentheses must be indented more "
+                           "than the logical line");
       }
       // Do not emit INDENT/DEDENT tokens, proceed to the main FSM
     } else {
@@ -750,7 +750,7 @@ Token get_next_token(Scanner *scanner) {
             }
           }
 
-          // Underscore alone is not a valid identifier, but we need to pass it 
+          // Underscore alone is not a valid identifier, but we need to pass it
           // into parser, because it is syntax error
           if (strcmp(scanner->buffer, "_") == 0) {
             token.type = TOK_UNDERSCORE;
@@ -936,7 +936,7 @@ Token get_next_token(Scanner *scanner) {
             int after_suffix = next_char(scanner);
             if (isalnum(after_suffix) || after_suffix == '_') {
               raise_syntax_error(scanner->current_line, scanner->current_col,
-                                  "invalid suffix for numeric literal");
+                                 "invalid suffix for numeric literal");
             }
             unget_char(scanner, after_suffix);
           } else if (next_c == 'f' || next_c == 'F') {
@@ -944,7 +944,7 @@ Token get_next_token(Scanner *scanner) {
                                 "suffix f/F is not supported");
           } else if (isalpha(next_c) || next_c == '_') {
             raise_syntax_error(scanner->current_line, scanner->current_col,
-                                "invalid suffix for numeric literal");
+                               "invalid suffix for numeric literal");
           } else {
             unget_char(scanner, next_c);
           }

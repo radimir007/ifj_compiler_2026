@@ -976,17 +976,17 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
             snprintf(label_copy, (size_t)len + 1, "fn$%s",
                      node->data.call.callee_name);
           }
-  
+
           res = emit_call_lists(ctx, label_copy, node->data.call.arg_lists, 0,
                                 info->list_count, NULL);
           xfree(label_copy);
-  
+
           // Support chained calls when a function returns a lambda:
           // make()(arg1)(arg2)
           for (int i = info->list_count; i < node->data.call.call_list_count;
                i++) {
-            char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
-                                             i, i + 1, NULL);
+            char *next_res = emit_call_lists(
+                ctx, res, node->data.call.arg_lists, i, i + 1, NULL);
             xfree(res);
             res = next_res;
           }
@@ -995,10 +995,10 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
           const char *cg_name =
               resolve_var_codegen_name(ctx, sym, node->data.call.callee_name);
           res = make_lf_operand(cg_name);
-  
+
           for (int i = 0; i < node->data.call.call_list_count; i++) {
-            char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
-                                             i, i + 1, NULL);
+            char *next_res = emit_call_lists(
+                ctx, res, node->data.call.arg_lists, i, i + 1, NULL);
             xfree(res);
             res = next_res;
           }

@@ -512,7 +512,7 @@ ASTNode* parse_call_or_tail(Parser* p, ASTNode* current_node) {
     if (current_node->kind == AST_IDENT) {
       char* name = current_node->data.ident.name;
       int line = current_node->line;
-      free(current_node); // free only wrapper, ownership of 'name' moves to
+      free(current_node);  // free only wrapper, ownership of 'name' moves to
                            // AST_CALL
       current_node = ast_new_call(name, line);
     } else if (current_node->kind != AST_CALL &&
@@ -660,7 +660,7 @@ static ASTNode* parse_block(Parser* p) {
  * @brief Rules 12 and 13: Parses function body (block or expression)
  *
  * @param p Pointer to parser
- * @return AST_BLOCK or expression ASTNode* 
+ * @return AST_BLOCK or expression ASTNode*
  */
 static ASTNode* parse_func_body(Parser* p) {
   if (p->current_token.type == TOK_NEWLINE) {
