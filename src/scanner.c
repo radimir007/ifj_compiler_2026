@@ -443,7 +443,7 @@ Token get_next_token(Scanner *scanner) {
     if (scanner->paren_count > 0) {
       // Lines inside parentheses must be indented more than the logical line
       if (space_count <= current_level) {
-        raise_lexical_error(scanner->current_line,
+        raise_syntax_error(scanner->current_line, scanner->current_col,
                             "lines inside parentheses must be indented more "
                             "than the logical line");
       }
@@ -699,8 +699,8 @@ Token get_next_token(Scanner *scanner) {
             unget_char(scanner, next_c);
             if (next_c == ' ' || next_c == '\t' || next_c == '\r' ||
                 next_c == '\n') {
-              raise_lexical_error(
-                  scanner->current_line,
+              raise_syntax_error(
+                  scanner->current_line, scanner->current_col,
                   "whitespace is not allowed between '@' and 'main'");
             }
             token.type = TOK_AT;
@@ -750,10 +750,11 @@ Token get_next_token(Scanner *scanner) {
             }
           }
 
-          // Underscore alone is not a valid identifier
+          // Underscore alone is not a valid identifier, but we need to pass it 
+          // into parser, because it is syntax error
           if (strcmp(scanner->buffer, "_") == 0) {
-            raise_lexical_error(scanner->current_line,
-                                "underscore alone is not a valid identifier");
+            token.type = TOK_UNDERSCORE;
+            return token;
           }
 
           token.type = check_keyword(scanner->buffer);
@@ -934,7 +935,7 @@ Token get_next_token(Scanner *scanner) {
             is_double = true;
             int after_suffix = next_char(scanner);
             if (isalnum(after_suffix) || after_suffix == '_') {
-              raise_lexical_error(scanner->current_line,
+              raise_syntax_error(scanner->current_line, scanner->current_col,
                                   "invalid suffix for numeric literal");
             }
             unget_char(scanner, after_suffix);
@@ -942,7 +943,7 @@ Token get_next_token(Scanner *scanner) {
             raise_lexical_error(scanner->current_line,
                                 "suffix f/F is not supported");
           } else if (isalpha(next_c) || next_c == '_') {
-            raise_lexical_error(scanner->current_line,
+            raise_syntax_error(scanner->current_line, scanner->current_col,
                                 "invalid suffix for numeric literal");
           } else {
             unget_char(scanner, next_c);
