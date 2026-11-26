@@ -53,7 +53,7 @@
 \begin{itemize}
     \item \textbf{Radovan Psotný (\texttt{xpsotnr00}):} TODO
     \item \textbf{Markus Sedmák (\texttt{xsedmam00}):} implementácia syntaktického analyzátora (\texttt{parser}, \texttt{expr\_parser}), jednotkové testy pre lexikálny analyzátor, úvodné nastavenie \texttt{Makefile} a kostry dokumentácie, code review.
-    \item \textbf{Jakub Glézl (\texttt{xglezlj00}):} TODO
+    \item \textbf{Jakub Glézl (\texttt{xglezlj00}):} implementácia lexikálneho analyzátora (\texttt{scanner.c}, \texttt{scanner.h}) vrátane podpory odsadenia a rozšírení, jednotkové testy pre sémantický analyzátor, dokumentácia, code review.
     \item \textbf{Martin Viktor (\texttt{xviktom00}):} TODO
 \end{itemize}
 
@@ -68,7 +68,25 @@
 TODO: schéma a stručný popis.
 
 \section{Lexikálny analyzátor (Konečný automat)}
-TODO: diagram automatu
+Lexikálny analyzátor (\texttt{scanner.c}, \texttt{scanner.h}) je implementovaný na základe deterministického konečného automatu (Obr.~\ref{fig:fsm}). Jeho vnútorný stav uchováva štruktúra \texttt{Scanner}, inicializovaná funkciou \texttt{scanner\_init}; jej interný dynamický buffer uvoľňuje funkcia \texttt{scanner\_buffer\_destroy}. Syntaktický analyzátor si tokeny vyžaduje postupne volaním funkcie \texttt{get\_next\_token}, ktorá vracia štruktúru \texttt{Token} s typom, atribútom a pozíciou v zdrojovom kóde (riadok a stĺpec).
+
+Z dôvodu požiadaviek jazyka IFJ26 a implementovaných rozšírení má naše riešenie nasledujúce odchýlky od štandardného modelu konečného automatu:
+\begin{itemize}
+    \item \textbf{Sledovanie odsadenia a zátvoriek:} Pred prechodom do hlavného automatu skener na začiatku riadka (\texttt{at\_line\_start}) počíta úvodné medzery, z hľadiska zmeny odsadenia ignoruje prázdne a čisto komentárové riadky, porovnáva odsadenie so zásobníkom \texttt{indent\_stack} (kapacita \texttt{STACK\_MAX} = 128) a generuje tokeny \texttt{TOK\_INDENT} a \texttt{TOK\_DEDENT}. Tabulátor na začiatku neprázdneho riadka alebo nekonzistentná úroveň odsadenia vyvolá lexikálnu chybu 1. Viacnásobné uzatváranie blokov (aj pred \texttt{TOK\_EOF}) riadi počítadlo \texttt{pending\_dedents}. Vnútri okrúhlych zátvoriek (\texttt{paren\_count} > 0) sa potláča generovanie \texttt{TOK\_NEWLINE} aj zmeny blokov a overuje sa väčšie odsadenie pokračovacích riadkov oproti aktuálnej úrovni bloku.
+    \item \textbf{Zásobník režimov pre interpolované reťazce (\texttt{INTERPOLATEDS}):} Podporu jedno a viacriadkových interpolovaných reťazcov a vnorených výrazov \texttt{\$\{...\}} zabezpečuje zásobník \texttt{mode\_stack} (kapacita \texttt{STACK\_MAX} = 128) prepínajúci režimy \texttt{MODE\_NORMAL}, \texttt{MODE\_ISTRING\_SINGLE}, \texttt{MODE\_ISTRING\_MULTI} a \texttt{MODE\_INTERP\_ID}. Úvod \texttt{s\textquotedbl} alebo \texttt{s\textquotedbl\textquotedbl\textquotedbl} vloží príslušný reťazcový režim a vráti \texttt{TOK\_INTERP\_START}, textové časti sa vracajú ako \texttt{TOK\_INTERP\_RAW} a ukončovacie úvodzovky režim odoberú a vrátia \texttt{TOK\_INTERP\_END}. Pri interpolácii premennej (\texttt{\$id}) skener vráti \texttt{TOK\_DOLLAR}, dočasne prepne do \texttt{MODE\_INTERP\_ID} a po načítaní identifikátora sa vráti späť; pri \texttt{\$\{} vráti \texttt{TOK\_LBRACE}, vloží na zásobník \texttt{MODE\_NORMAL} a po uzatváracej zátvorke \texttt{\}} (\texttt{TOK\_RBRACE}) režim odoberie.
+    \item \textbf{Vnorené blokové komentáre:} Blokové komentáre \texttt{/* ... */} spracúva funkcia \texttt{skip\_block\_comment} s počítadlom úrovne vnorenia \texttt{nesting\_level}. Ak komentár neobsahuje koniec riadka, správa sa ako biely znak; v opačnom prípade vystupuje mimo zátvoriek ako \texttt{TOK\_NEWLINE} (v zátvorkách len aktivuje kontrolu odsadenia ďalšieho riadka) a skener overuje, že za ním na danom fyzickom riadku nasledujú už len biele znaky. Neukončený komentár (vrátane vnoreného) alebo nepovolené znaky za viacriadkovým komentárom vyvolajú lexikálnu chybu 1.
+    \item \textbf{Viacznakový lookahead a dynamický buffer:} Funkcie \texttt{next\_char} a \texttt{unget\_char} využívajú vlastný 4-prvkový buffer \texttt{unget\_buf} s aktualizáciou riadka a stĺpca, čo umožňuje rozlíšiť sekvencie \texttt{\textquotedbl\textquotedbl\textquotedbl}, \texttt{s\textquotedbl\textquotedbl\textquotedbl} a desatinnú bodku od bodkového operátora. Lexémy sa ukladajú do dynamicky alokovaného poľa \texttt{buffer}; pri číselných literáloch sa pred prevodom (\texttt{strtoll}, \texttt{strtod}) odstraňujú oddeľovacie podčiarkovníky \texttt{\_}.
+    \item \textbf{Kľúčové slová a hlásenie chýb:} Kľúčové slová (vrátane \texttt{Boolean} a \texttt{extension} z rozšírení) a booleovské literály (\texttt{true}, \texttt{false}) sa nerozlišujú vetvením stavov automatu, ale dodatočne funkciou \texttt{check\_keyword} po načítaní identifikátora. Samostatný znak \texttt{\_} sa v \texttt{MODE\_NORMAL} odovzdáva ako \texttt{TOK\_UNDERSCORE}, kým v interpolácii vyvoláva lexikálnu chybu 1. V súlade s návratovými kódmi špecifikácie hlási skener v troch situáciách priamo syntaktickú chybu 2 (nedostatočné odsadenie pokračovacieho riadka v zátvorkách, biely znak za \texttt{@} a neplatný sufix číselného literálu s výnimkou nepodporovaného sufixu \texttt{f}/\texttt{F}, ktorý vyvoláva lexikálnu chybu 1); pretečenie interných zásobníkov, lookahead buffera alebo zlyhanie alokácie pamäte končí internou chybou 99.
+\end{itemize}
+
+\begin{landscape}
+\begin{figure}[H]
+    \centering
+    \includegraphics[page=1, width=0.98\linewidth, height=0.86\textheight, keepaspectratio]{FSM.pdf}
+    \caption{Konečný automat lexikálneho analyzátora jazyka IFJ26.}
+    \label{fig:fsm}
+\end{figure}
+\end{landscape}
 
 \section{Syntaktická analýza}
 Syntaktická analýza je rozdelená do dvoch častí a ako výstup vytvára abstraktný syntaktický strom (AST). Vytvára iba štruktúru a v následnej časti (sémantickej analýze) sa dekoruje strom. Modul \texttt{parser} kontroluje štruktúru programu (definície funkcií, príkazy, podmienky, cykly a rozšírenia) podľa navrhnutej LL gramatiky. Keď narazí na výraz, odovzdá ho modulu \texttt{expr\_parser}, ktorý výrazy spracúva pomocou precedenčnej tabuľky.
@@ -110,7 +128,7 @@ Výrazy spracúva \texttt{expr\_parser} podľa precedenčnej tabuľky (Tabuľka~
 \section{Popis modulov}
 \begin{description}
     \item[\texttt{main.c}] TODO
-    \item[\texttt{scanner.c}, \texttt{scanner.h}] TODO
+    \item[\texttt{scanner.c}, \texttt{scanner.h}] Lexikálny analyzátor realizovaný ako konečný automat rozšírený o zásobník režimov a sledovanie odsadenia, ktorý zo vstupného programu postupne generuje tokeny pre parser.
     \item[\texttt{token.h}] TODO
     \item[\texttt{parser.c}, \texttt{parser.h}] Syntaktický analyzátor, ktorý kontroluje štruktúru programu podľa LL gramatiky a skladá výsledný AST.
     \item[\texttt{expr\_parser.c}, \texttt{expr\_parser.h}] Precedenčný analyzátor, ktorý spracúva výrazy podľa precedenčnej tabuľky a vytvára pre ne podstromy AST.
