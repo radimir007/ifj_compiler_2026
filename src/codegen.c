@@ -14,14 +14,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "utils.h"
-
 /**
  * @brief Dynamically growing character buffer for emitting IFJcode26
  * instructions.
  */
 typedef struct {
-  char *data;
+  char* data;
   size_t len;
   size_t cap;
 } CodeBuffer;
@@ -31,9 +29,9 @@ typedef struct {
  * LF@ name.
  */
 typedef struct {
-  const ASTNode *decl_node;
-  char *source_name;
-  char *codegen_name;
+  const ASTNode* decl_node;
+  char* source_name;
+  char* codegen_name;
 } FallbackVarEntry;
 
 /**
@@ -50,15 +48,15 @@ typedef struct {
   int interp_var_counter;
 
   // Per-function state (saved/restored when emitting nested lambdas)
-  const char *current_func_label;
+  const char* current_func_label;
   bool current_return_is_unit;
   int temp_counter;
 
-  char **local_vars;
+  char** local_vars;
   int local_var_count;
   int local_var_cap;
 
-  FallbackVarEntry *fallback_vars;
+  FallbackVarEntry* fallback_vars;
   int fallback_count;
   int fallback_cap;
 } CodegenContext;
@@ -68,13 +66,13 @@ typedef struct {
  */
 typedef struct {
   CodeBuffer body_buf;
-  const char *current_func_label;
+  const char* current_func_label;
   bool current_return_is_unit;
   int temp_counter;
-  char **local_vars;
+  char** local_vars;
   int local_var_count;
   int local_var_cap;
-  FallbackVarEntry *fallback_vars;
+  FallbackVarEntry* fallback_vars;
   int fallback_count;
   int fallback_cap;
 } SavedFuncState;
@@ -82,12 +80,12 @@ typedef struct {
 /**
  * @brief Duplicates a NUL-terminated string in C11 without POSIX extensions.
  */
-static char *cg_strdup(const char *src) {
+static char* cg_strdup(const char* src) {
   if (src == NULL) {
     return NULL;
   }
   size_t len = strlen(src) + 1;
-  char *copy = (char *)xmalloc(len);
+  char* copy = (char*)xmalloc(len);
   memcpy(copy, src, len);
   return copy;
 }
@@ -95,17 +93,17 @@ static char *cg_strdup(const char *src) {
 /**
  * @brief Initializes a dynamic code buffer.
  */
-static void buf_init(CodeBuffer *buf) {
+static void buf_init(CodeBuffer* buf) {
   buf->cap = 1024;
   buf->len = 0;
-  buf->data = (char *)xmalloc(buf->cap);
+  buf->data = (char*)xmalloc(buf->cap);
   buf->data[0] = '\0';
 }
 
 /**
  * @brief Frees a dynamic code buffer.
  */
-static void buf_free(CodeBuffer *buf) {
+static void buf_free(CodeBuffer* buf) {
   xfree(buf->data);
   buf->len = 0;
   buf->cap = 0;
@@ -114,7 +112,7 @@ static void buf_free(CodeBuffer *buf) {
 /**
  * @brief Appends formatted text to a specific CodeBuffer.
  */
-static void buf_printf(CodeBuffer *buf, const char *fmt, ...) {
+static void buf_printf(CodeBuffer* buf, const char* fmt, ...) {
   va_list args;
   va_start(args, fmt);
   int needed = vsnprintf(NULL, 0, fmt, args);
@@ -129,7 +127,7 @@ static void buf_printf(CodeBuffer *buf, const char *fmt, ...) {
     while (buf->cap < req) {
       buf->cap *= 2;
     }
-    buf->data = (char *)xrealloc(buf->data, buf->cap);
+    buf->data = (char*)xrealloc(buf->data, buf->cap);
   }
 
   va_start(args, fmt);
@@ -142,8 +140,8 @@ static void buf_printf(CodeBuffer *buf, const char *fmt, ...) {
  * @brief Appends formatted text (typically a single instruction line) to the
  * active function body buffer.
  */
-static void emit(CodegenContext *ctx, const char *fmt, ...) {
-  CodeBuffer *buf = &ctx->body_buf;
+static void emit(CodegenContext* ctx, const char* fmt, ...) {
+  CodeBuffer* buf = &ctx->body_buf;
   va_list args;
   va_start(args, fmt);
   int needed = vsnprintf(NULL, 0, fmt, args);
@@ -158,7 +156,7 @@ static void emit(CodegenContext *ctx, const char *fmt, ...) {
     while (buf->cap < req) {
       buf->cap *= 2;
     }
-    buf->data = (char *)xrealloc(buf->data, buf->cap);
+    buf->data = (char*)xrealloc(buf->data, buf->cap);
   }
 
   va_start(args, fmt);
@@ -170,10 +168,10 @@ static void emit(CodegenContext *ctx, const char *fmt, ...) {
 /**
  * @brief Allocates a unique label name on the heap.
  */
-static char *alloc_label(CodegenContext *ctx, const char *prefix) {
+static char* alloc_label(CodegenContext* ctx, const char* prefix) {
   int id = ctx->label_counter++;
   int len = snprintf(NULL, 0, "%s$%d", prefix, id);
-  char *lbl = (char *)xmalloc((size_t)len + 1);
+  char* lbl = (char*)xmalloc((size_t)len + 1);
   snprintf(lbl, (size_t)len + 1, "%s$%d", prefix, id);
   return lbl;
 }
@@ -182,10 +180,10 @@ static char *alloc_label(CodegenContext *ctx, const char *prefix) {
  * @brief Allocates a fresh temporary operand "LF@$tmp<id>" for the current
  * frame.
  */
-static char *alloc_temp(CodegenContext *ctx) {
+static char* alloc_temp(CodegenContext* ctx) {
   int id = ctx->temp_counter++;
   int len = snprintf(NULL, 0, "LF@$tmp%d", id);
-  char *tmp = (char *)xmalloc((size_t)len + 1);
+  char* tmp = (char*)xmalloc((size_t)len + 1);
   snprintf(tmp, (size_t)len + 1, "LF@$tmp%d", id);
   return tmp;
 }
@@ -193,9 +191,9 @@ static char *alloc_temp(CodegenContext *ctx) {
 /**
  * @brief Formats an arbitrary "LF@<name>" operand on the heap.
  */
-static char *make_lf_operand(const char *codegen_name) {
+static char* make_lf_operand(const char* codegen_name) {
   int len = snprintf(NULL, 0, "LF@%s", codegen_name);
-  char *op = (char *)xmalloc((size_t)len + 1);
+  char* op = (char*)xmalloc((size_t)len + 1);
   snprintf(op, (size_t)len + 1, "LF@%s", codegen_name);
   return op;
 }
@@ -204,7 +202,7 @@ static char *make_lf_operand(const char *codegen_name) {
  * @brief Registers a variable codegen_name in the current function's hoisted
  * DEFVAR list.
  */
-static void register_local_var(CodegenContext *ctx, const char *codegen_name) {
+static void register_local_var(CodegenContext* ctx, const char* codegen_name) {
   if (codegen_name == NULL) {
     return;
   }
@@ -216,8 +214,8 @@ static void register_local_var(CodegenContext *ctx, const char *codegen_name) {
   if (ctx->local_var_count >= ctx->local_var_cap) {
     ctx->local_var_cap =
         (ctx->local_var_cap == 0) ? 16 : ctx->local_var_cap * 2;
-    ctx->local_vars = (char **)xrealloc(
-        ctx->local_vars, sizeof(char *) * (size_t)ctx->local_var_cap);
+    ctx->local_vars = (char**)xrealloc(
+        ctx->local_vars, sizeof(char*) * (size_t)ctx->local_var_cap);
   }
   ctx->local_vars[ctx->local_var_count++] = cg_strdup(codegen_name);
 }
@@ -226,12 +224,12 @@ static void register_local_var(CodegenContext *ctx, const char *codegen_name) {
  * @brief Records or updates a fallback variable mapping for the current
  * function.
  */
-static void add_fallback_var(CodegenContext *ctx, const ASTNode *decl_node,
-                             const char *source_name,
-                             const char *codegen_name) {
+static void add_fallback_var(CodegenContext* ctx, const ASTNode* decl_node,
+                             const char* source_name,
+                             const char* codegen_name) {
   if (ctx->fallback_count >= ctx->fallback_cap) {
     ctx->fallback_cap = (ctx->fallback_cap == 0) ? 16 : ctx->fallback_cap * 2;
-    ctx->fallback_vars = (FallbackVarEntry *)xrealloc(
+    ctx->fallback_vars = (FallbackVarEntry*)xrealloc(
         ctx->fallback_vars,
         sizeof(FallbackVarEntry) * (size_t)ctx->fallback_cap);
   }
@@ -245,8 +243,8 @@ static void add_fallback_var(CodegenContext *ctx, const ASTNode *decl_node,
 /**
  * @brief Looks up a fallback codegen_name for a specific AST_VAR_DECL node.
  */
-static const char *find_fallback_by_node(const CodegenContext *ctx,
-                                         const ASTNode *decl_node) {
+static const char* find_fallback_by_node(const CodegenContext* ctx,
+                                         const ASTNode* decl_node) {
   for (int i = 0; i < ctx->fallback_count; i++) {
     if (ctx->fallback_vars[i].decl_node == decl_node) {
       return ctx->fallback_vars[i].codegen_name;
@@ -259,8 +257,8 @@ static const char *find_fallback_by_node(const CodegenContext *ctx,
  * @brief Looks up the most recent fallback codegen_name for a source variable
  * name.
  */
-static const char *find_fallback_by_name(const CodegenContext *ctx,
-                                         const char *source_name) {
+static const char* find_fallback_by_name(const CodegenContext* ctx,
+                                         const char* source_name) {
   if (source_name == NULL) {
     return NULL;
   }
@@ -276,7 +274,7 @@ static const char *find_fallback_by_name(const CodegenContext *ctx,
 /**
  * @brief Frees all per-function local variable tracking arrays.
  */
-static void free_func_var_tables(CodegenContext *ctx) {
+static void free_func_var_tables(CodegenContext* ctx) {
   for (int i = 0; i < ctx->local_var_count; i++) {
     xfree(ctx->local_vars[i]);
   }
@@ -297,7 +295,7 @@ static void free_func_var_tables(CodegenContext *ctx) {
  * @brief Saves the active function codegen state before generating a nested
  * lambda function.
  */
-static SavedFuncState save_func_state(CodegenContext *ctx) {
+static SavedFuncState save_func_state(CodegenContext* ctx) {
   SavedFuncState saved = {
       .body_buf = ctx->body_buf,
       .current_func_label = ctx->current_func_label,
@@ -325,7 +323,7 @@ static SavedFuncState save_func_state(CodegenContext *ctx) {
  * @brief Restores the outer function codegen state after emitting a nested
  * lambda function.
  */
-static void restore_func_state(CodegenContext *ctx, SavedFuncState saved) {
+static void restore_func_state(CodegenContext* ctx, SavedFuncState saved) {
   free_func_var_tables(ctx);
   buf_free(&ctx->body_buf);
   ctx->body_buf = saved.body_buf;
@@ -348,7 +346,7 @@ static void restore_func_state(CodegenContext *ctx, SavedFuncState saved) {
  * function entry so loops and nested scopes never execute DEFVAR more than once
  * in the same frame.
  */
-static void collect_local_vars(CodegenContext *ctx, const ASTNode *node) {
+static void collect_local_vars(CodegenContext* ctx, const ASTNode* node) {
   if (node == NULL) {
     return;
   }
@@ -361,7 +359,7 @@ static void collect_local_vars(CodegenContext *ctx, const ASTNode *node) {
       break;
 
     case AST_VAR_DECL: {
-      const char *cg_name =
+      const char* cg_name =
           (node->symbol != NULL) ? node->symbol->codegen_name : NULL;
       if (cg_name == NULL) {
         cg_name = find_fallback_by_node(ctx, node);
@@ -369,7 +367,7 @@ static void collect_local_vars(CodegenContext *ctx, const ASTNode *node) {
           int id = ctx->interp_var_counter++;
           int len =
               snprintf(NULL, 0, "$blk_%s$%d", node->data.var_decl.name, id);
-          char *gen = (char *)xmalloc((size_t)len + 1);
+          char* gen = (char*)xmalloc((size_t)len + 1);
           snprintf(gen, (size_t)len + 1, "$blk_%s$%d", node->data.var_decl.name,
                    id);
           add_fallback_var(ctx, node, node->data.var_decl.name, gen);
@@ -440,7 +438,7 @@ static void collect_local_vars(CodegenContext *ctx, const ASTNode *node) {
 /**
  * @brief Escapes a raw C string into an IFJcode26 "string@..." literal operand.
  */
-static char *format_string_literal(const char *str) {
+static char* format_string_literal(const char* str) {
   if (str == NULL) {
     return cg_strdup("string@");
   }
@@ -449,7 +447,7 @@ static char *format_string_literal(const char *str) {
   buf_init(&buf);
   buf_printf(&buf, "string@");
 
-  for (const unsigned char *p = (const unsigned char *)str; *p != '\0'; p++) {
+  for (const unsigned char* p = (const unsigned char*)str; *p != '\0'; p++) {
     unsigned char c = *p;
     if (c <= 32 || c == '#' || c == '\\' || c >= 127) {
       buf_printf(&buf, "\\%03u", (unsigned int)c);
@@ -465,11 +463,11 @@ static char *format_string_literal(const char *str) {
  * @brief Formats a non-string/string AST_LITERAL into an IFJcode26 constant
  * operand.
  */
-static char *format_literal_node(const ASTNode *node) {
+static char* format_literal_node(const ASTNode* node) {
   switch (node->data.literal.lit_type) {
     case TYPE_INT: {
       int len = snprintf(NULL, 0, "int@%lld", node->data.literal.val.int_val);
-      char *res = (char *)xmalloc((size_t)len + 1);
+      char* res = (char*)xmalloc((size_t)len + 1);
       snprintf(res, (size_t)len + 1, "int@%lld",
                node->data.literal.val.int_val);
       return res;
@@ -477,7 +475,7 @@ static char *format_literal_node(const ASTNode *node) {
     case TYPE_DOUBLE: {
       int len =
           snprintf(NULL, 0, "float@%a", node->data.literal.val.double_val);
-      char *res = (char *)xmalloc((size_t)len + 1);
+      char* res = (char*)xmalloc((size_t)len + 1);
       snprintf(res, (size_t)len + 1, "float@%a",
                node->data.literal.val.double_val);
       return res;
@@ -496,8 +494,8 @@ static char *format_literal_node(const ASTNode *node) {
 /**
  * @brief Resolves a variable declaration AST node to its LF@ codegen name.
  */
-static const char *resolve_decl_codegen_name(const CodegenContext *ctx,
-                                             const ASTNode *decl_node) {
+static const char* resolve_decl_codegen_name(const CodegenContext* ctx,
+                                             const ASTNode* decl_node) {
   if (decl_node->symbol != NULL && decl_node->symbol->codegen_name != NULL) {
     return decl_node->symbol->codegen_name;
   }
@@ -507,13 +505,13 @@ static const char *resolve_decl_codegen_name(const CodegenContext *ctx,
 /**
  * @brief Resolves an identifier or assignment target to its LF@ codegen name.
  */
-static const char *resolve_var_codegen_name(const CodegenContext *ctx,
-                                            const Symbol *sym,
-                                            const char *name) {
+static const char* resolve_var_codegen_name(const CodegenContext* ctx,
+                                            const Symbol* sym,
+                                            const char* name) {
   if (sym != NULL && sym->codegen_name != NULL) {
     return sym->codegen_name;
   }
-  const char *fallback = find_fallback_by_name(ctx, name);
+  const char* fallback = find_fallback_by_name(ctx, name);
   if (fallback != NULL) {
     return fallback;
   }
@@ -521,20 +519,20 @@ static const char *resolve_var_codegen_name(const CodegenContext *ctx,
 }
 
 // Forward declarations for mutually recursive AST emission
-static char *gen_expr(CodegenContext *ctx, ASTNode *node);
-static void gen_stmt(CodegenContext *ctx, ASTNode *stmt);
-static char *gen_block_value(CodegenContext *ctx, ASTNode *block,
+static char* gen_expr(CodegenContext* ctx, ASTNode* node);
+static void gen_stmt(CodegenContext* ctx, ASTNode* stmt);
+static char* gen_block_value(CodegenContext* ctx, ASTNode* block,
                              bool for_return, bool is_unit_ret);
-static void gen_function_impl(CodegenContext *ctx, const char *label,
-                              const ParamList *param_lists, int list_count,
-                              Symbol *receiver_symbol, ASTNode *body,
-                              bool is_unit_ret, CodeBuffer *target_buf);
+static void gen_function_impl(CodegenContext* ctx, const char* label,
+                              const ParamList* param_lists, int list_count,
+                              Symbol* receiver_symbol, ASTNode* body,
+                              bool is_unit_ret, CodeBuffer* target_buf);
 
 /**
  * @brief Emits the IFJ26 runtime built-in function implementations as IFJcode26
  * subroutines.
  */
-static void emit_builtins(CodeBuffer *out) {
+static void emit_builtins(CodeBuffer* out) {
   // print(value: Any): Unit
   buf_printf(out,
              "\n# Built-in: print\n"
@@ -727,17 +725,17 @@ static void emit_builtins(CodeBuffer *out) {
  * left-to-right, sets up a new TF with optional receiver in TF@$arg0, invokes
  * CALL, and stores result.
  */
-static char *emit_call_lists(CodegenContext *ctx, const char *target_operand,
-                             const ArgList *arg_lists, int start_list,
-                             int end_list, const char *receiver_op) {
+static char* emit_call_lists(CodegenContext* ctx, const char* target_operand,
+                             const ArgList* arg_lists, int start_list,
+                             int end_list, const char* receiver_op) {
   int total_args = (receiver_op != NULL) ? 1 : 0;
   for (int i = start_list; i < end_list; i++) {
     total_args += arg_lists[i].arg_count;
   }
 
-  char **evaluated_args = NULL;
+  char** evaluated_args = NULL;
   if (total_args > 0) {
-    evaluated_args = (char **)xmalloc(sizeof(char *) * (size_t)total_args);
+    evaluated_args = (char**)xmalloc(sizeof(char*) * (size_t)total_args);
     int idx = 0;
     if (receiver_op != NULL) {
       evaluated_args[idx++] = cg_strdup(receiver_op);
@@ -759,7 +757,7 @@ static char *emit_call_lists(CodegenContext *ctx, const char *target_operand,
 
   emit(ctx, "CALL %s\n", target_operand);
 
-  char *res = alloc_temp(ctx);
+  char* res = alloc_temp(ctx);
   emit(ctx, "MOVE %s GF@$retval\n", res);
   return res;
 }
@@ -768,21 +766,21 @@ static char *emit_call_lists(CodegenContext *ctx, const char *target_operand,
  * @brief Generates IFJcode26 for a binary operator expression (left-to-right +
  * short-circuit).
  */
-static char *gen_bin_op(CodegenContext *ctx, ASTNode *node) {
+static char* gen_bin_op(CodegenContext* ctx, ASTNode* node) {
   OperatorKind op = node->data.bin_op.op;
 
   if (op == OP_AND || op == OP_OR) {
-    char *res = alloc_temp(ctx);
-    char *lbl_end = alloc_label(ctx, "logic_end");
-    const char *short_val = (op == OP_AND) ? "bool@false" : "bool@true";
+    char* res = alloc_temp(ctx);
+    char* lbl_end = alloc_label(ctx, "logic_end");
+    const char* short_val = (op == OP_AND) ? "bool@false" : "bool@true";
 
-    char *left = gen_expr(ctx, node->data.bin_op.left);
+    char* left = gen_expr(ctx, node->data.bin_op.left);
     emit(ctx, "MOVE %s %s\n", res, left);
     xfree(left);
 
     emit(ctx, "JUMPIFEQ %s %s %s\n", lbl_end, res, short_val);
 
-    char *right = gen_expr(ctx, node->data.bin_op.right);
+    char* right = gen_expr(ctx, node->data.bin_op.right);
     emit(ctx, "MOVE %s %s\n", res, right);
     xfree(right);
 
@@ -791,9 +789,9 @@ static char *gen_bin_op(CodegenContext *ctx, ASTNode *node) {
     return res;
   }
 
-  char *left = gen_expr(ctx, node->data.bin_op.left);
-  char *right = gen_expr(ctx, node->data.bin_op.right);
-  char *res = alloc_temp(ctx);
+  char* left = gen_expr(ctx, node->data.bin_op.left);
+  char* right = gen_expr(ctx, node->data.bin_op.right);
+  char* res = alloc_temp(ctx);
 
   switch (op) {
     case OP_ADD:
@@ -865,12 +863,12 @@ static char *gen_bin_op(CodegenContext *ctx, ASTNode *node) {
  * Caller owns the returned heap-allocated operand string (e.g. "LF@$tmp0",
  * "int@5").
  */
-static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
+static char* gen_expr(CodegenContext* ctx, ASTNode* node) {
   if (node == NULL) {
     return cg_strdup("nil@nil");
   }
 
-  char *res = NULL;
+  char* res = NULL;
 
   switch (node->kind) {
     case AST_LITERAL:
@@ -878,15 +876,15 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
       break;
 
     case AST_IDENT: {
-      const Symbol *sym = node->symbol;
+      const Symbol* sym = node->symbol;
       if (sym != NULL && sym->entry_type == FUNCTION) {
-        const FunctionInfo *info = sym->function_info;
-        char *label_copy = NULL;
+        const FunctionInfo* info = sym->function_info;
+        char* label_copy = NULL;
         if (info->codegen_label != NULL) {
           label_copy = cg_strdup(info->codegen_label);
         } else {
           int len = snprintf(NULL, 0, "fn$%s", node->data.ident.name);
-          label_copy = (char *)xmalloc((size_t)len + 1);
+          label_copy = (char*)xmalloc((size_t)len + 1);
           snprintf(label_copy, (size_t)len + 1, "fn$%s", node->data.ident.name);
         }
 
@@ -899,7 +897,7 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
         }
         xfree(label_copy);
       } else {
-        const char *cg_name =
+        const char* cg_name =
             resolve_var_codegen_name(ctx, sym, node->data.ident.name);
         res = make_lf_operand(cg_name);
       }
@@ -907,7 +905,7 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
     }
 
     case AST_UNARY_OP: {
-      char *operand = gen_expr(ctx, node->data.unary_op.operand);
+      char* operand = gen_expr(ctx, node->data.unary_op.operand);
       res = alloc_temp(ctx);
       if (node->data.unary_op.op == OP_NEG) {
         if (node->inferred_type != NULL &&
@@ -932,14 +930,14 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
       emit(ctx, "MOVE %s string@\n", res);
 
       for (int i = 0; i < node->data.interp_str.part_count; i++) {
-        ASTNode *part = node->data.interp_str.parts[i];
+        ASTNode* part = node->data.interp_str.parts[i];
         if (part->kind == AST_LITERAL &&
             part->data.literal.lit_type == TYPE_STRING) {
-          char *lit_op = gen_expr(ctx, part);
+          char* lit_op = gen_expr(ctx, part);
           emit(ctx, "CONCAT %s %s %s\n", res, res, lit_op);
           xfree(lit_op);
         } else {
-          char *val_op = (part->kind == AST_BLOCK)
+          char* val_op = (part->kind == AST_BLOCK)
                              ? gen_block_value(ctx, part, false, false)
                              : gen_expr(ctx, part);
           emit(ctx, "CREATEFRAME\n");
@@ -957,22 +955,22 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
       if (node->data.call.callee_expr != NULL) {
         res = gen_expr(ctx, node->data.call.callee_expr);
         for (int i = 0; i < node->data.call.call_list_count; i++) {
-          char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
+          char* next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
                                            i, i + 1, NULL);
           xfree(res);
           res = next_res;
         }
         break;
       } else {
-        const Symbol *sym = node->symbol;
+        const Symbol* sym = node->symbol;
         if (sym != NULL && sym->entry_type == FUNCTION) {
-          const FunctionInfo *info = sym->function_info;
-          char *label_copy = NULL;
+          const FunctionInfo* info = sym->function_info;
+          char* label_copy = NULL;
           if (info->codegen_label != NULL) {
             label_copy = cg_strdup(info->codegen_label);
           } else {
             int len = snprintf(NULL, 0, "fn$%s", node->data.call.callee_name);
-            label_copy = (char *)xmalloc((size_t)len + 1);
+            label_copy = (char*)xmalloc((size_t)len + 1);
             snprintf(label_copy, (size_t)len + 1, "fn$%s",
                      node->data.call.callee_name);
           }
@@ -985,19 +983,19 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
           // make()(arg1)(arg2)
           for (int i = info->list_count; i < node->data.call.call_list_count;
                i++) {
-            char *next_res = emit_call_lists(
+            char* next_res = emit_call_lists(
                 ctx, res, node->data.call.arg_lists, i, i + 1, NULL);
             xfree(res);
             res = next_res;
           }
         } else {
           // Calling a variable containing a lambda/function reference
-          const char *cg_name =
+          const char* cg_name =
               resolve_var_codegen_name(ctx, sym, node->data.call.callee_name);
           res = make_lf_operand(cg_name);
 
           for (int i = 0; i < node->data.call.call_list_count; i++) {
-            char *next_res = emit_call_lists(
+            char* next_res = emit_call_lists(
                 ctx, res, node->data.call.arg_lists, i, i + 1, NULL);
             xfree(res);
             res = next_res;
@@ -1008,13 +1006,13 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
     }
 
     case AST_METHOD_CALL: {
-      const Symbol *sym = node->symbol;
-      const FunctionInfo *info = (sym != NULL) ? sym->function_info : NULL;
-      char *recv_op = gen_expr(ctx, node->data.call.receiver);
+      const Symbol* sym = node->symbol;
+      const FunctionInfo* info = (sym != NULL) ? sym->function_info : NULL;
+      char* recv_op = gen_expr(ctx, node->data.call.receiver);
 
       int fn_lists =
           (info != NULL) ? info->list_count : node->data.call.call_list_count;
-      const char *label = (info != NULL && info->codegen_label != NULL)
+      const char* label = (info != NULL && info->codegen_label != NULL)
                               ? info->codegen_label
                               : node->data.call.callee_name;
 
@@ -1023,7 +1021,7 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
       xfree(recv_op);
 
       for (int i = fn_lists; i < node->data.call.call_list_count; i++) {
-        char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists, i,
+        char* next_res = emit_call_lists(ctx, res, node->data.call.arg_lists, i,
                                          i + 1, NULL);
         xfree(res);
         res = next_res;
@@ -1034,7 +1032,7 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
     case AST_LAMBDA: {
       int lam_id = ctx->lambda_counter++;
       int len = snprintf(NULL, 0, "lambda$%d", lam_id);
-      char *lam_label = (char *)xmalloc((size_t)len + 1);
+      char* lam_label = (char*)xmalloc((size_t)len + 1);
       snprintf(lam_label, (size_t)len + 1, "lambda$%d", lam_id);
 
       ParamList single_list = node->data.lambda.params;
@@ -1056,7 +1054,7 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
   }
 
   if (node->needs_int2float) {
-    char *conv_tmp = alloc_temp(ctx);
+    char* conv_tmp = alloc_temp(ctx);
     emit(ctx, "INT2FLOAT %s %s\n", conv_tmp, res);
     xfree(res);
     res = conv_tmp;
@@ -1068,7 +1066,7 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
 /**
  * @brief Evaluates a block, optionally placing its yield value into GF@$retval.
  */
-static char *gen_block_value(CodegenContext *ctx, ASTNode *block,
+static char* gen_block_value(CodegenContext* ctx, ASTNode* block,
                              bool for_return, bool is_unit_ret) {
   if (block == NULL || block->data.block.count == 0) {
     if (for_return) {
@@ -1083,7 +1081,7 @@ static char *gen_block_value(CodegenContext *ctx, ASTNode *block,
     gen_stmt(ctx, block->data.block.items[i]);
   }
 
-  ASTNode *last = block->data.block.items[count - 1];
+  ASTNode* last = block->data.block.items[count - 1];
   switch (last->kind) {
     case AST_RETURN:
       gen_stmt(ctx, last);
@@ -1104,7 +1102,7 @@ static char *gen_block_value(CodegenContext *ctx, ASTNode *block,
       return gen_block_value(ctx, last, for_return, is_unit_ret);
 
     default: {
-      char *val = gen_expr(ctx, last);
+      char* val = gen_expr(ctx, last);
       if (for_return) {
         if (is_unit_ret) {
           emit(ctx, "MOVE GF@$retval nil@nil\n");
@@ -1122,7 +1120,7 @@ static char *gen_block_value(CodegenContext *ctx, ASTNode *block,
 /**
  * @brief Generates IFJcode26 for a statement AST node.
  */
-static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
+static void gen_stmt(CodegenContext* ctx, ASTNode* stmt) {
   if (stmt == NULL) {
     return;
   }
@@ -1135,8 +1133,8 @@ static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
       break;
 
     case AST_VAR_DECL: {
-      const char *cg_name = resolve_decl_codegen_name(ctx, stmt);
-      char *init_val = gen_expr(ctx, stmt->data.var_decl.init_expr);
+      const char* cg_name = resolve_decl_codegen_name(ctx, stmt);
+      char* init_val = gen_expr(ctx, stmt->data.var_decl.init_expr);
       emit(ctx, "MOVE LF@%s %s\n", cg_name, init_val);
       add_fallback_var(ctx, stmt, stmt->data.var_decl.name, cg_name);
       xfree(init_val);
@@ -1144,19 +1142,19 @@ static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
     }
 
     case AST_ASSIGN: {
-      const char *cg_name = resolve_var_codegen_name(
+      const char* cg_name = resolve_var_codegen_name(
           ctx, stmt->symbol, stmt->data.assign.target_name);
-      char *val = gen_expr(ctx, stmt->data.assign.value_expr);
+      char* val = gen_expr(ctx, stmt->data.assign.value_expr);
       emit(ctx, "MOVE LF@%s %s\n", cg_name, val);
       xfree(val);
       break;
     }
 
     case AST_IF: {
-      char *cond = gen_expr(ctx, stmt->data.if_stmt.condition);
+      char* cond = gen_expr(ctx, stmt->data.if_stmt.condition);
       if (stmt->data.if_stmt.else_branch != NULL) {
-        char *lbl_else = alloc_label(ctx, "if_else");
-        char *lbl_end = alloc_label(ctx, "if_end");
+        char* lbl_else = alloc_label(ctx, "if_else");
+        char* lbl_end = alloc_label(ctx, "if_end");
 
         emit(ctx, "JUMPIFEQ %s %s bool@false\n", lbl_else, cond);
         xfree(cond);
@@ -1170,7 +1168,7 @@ static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
         xfree(lbl_else);
         xfree(lbl_end);
       } else {
-        char *lbl_end = alloc_label(ctx, "if_end");
+        char* lbl_end = alloc_label(ctx, "if_end");
 
         emit(ctx, "JUMPIFEQ %s %s bool@false\n", lbl_end, cond);
         xfree(cond);
@@ -1184,11 +1182,11 @@ static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
     }
 
     case AST_WHILE: {
-      char *lbl_start = alloc_label(ctx, "while_start");
-      char *lbl_end = alloc_label(ctx, "while_end");
+      char* lbl_start = alloc_label(ctx, "while_start");
+      char* lbl_end = alloc_label(ctx, "while_end");
 
       emit(ctx, "LABEL %s\n", lbl_start);
-      char *cond = gen_expr(ctx, stmt->data.while_stmt.condition);
+      char* cond = gen_expr(ctx, stmt->data.while_stmt.condition);
       emit(ctx, "JUMPIFEQ %s %s bool@false\n", lbl_end, cond);
       xfree(cond);
 
@@ -1205,7 +1203,7 @@ static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
       if (stmt->data.ret_stmt.expr == NULL) {
         emit(ctx, "MOVE GF@$retval nil@nil\n");
       } else {
-        char *ret_val = gen_expr(ctx, stmt->data.ret_stmt.expr);
+        char* ret_val = gen_expr(ctx, stmt->data.ret_stmt.expr);
         if (ctx->current_return_is_unit) {
           emit(ctx, "MOVE GF@$retval nil@nil\n");
         } else {
@@ -1219,7 +1217,7 @@ static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
 
     default: {
       // Standalone expression statement: evaluate for side effects and discard
-      char *discard = gen_expr(ctx, stmt);
+      char* discard = gen_expr(ctx, stmt);
       xfree(discard);
       break;
     }
@@ -1233,10 +1231,10 @@ static void gen_stmt(CodegenContext *ctx, ASTNode *stmt) {
  * Buffers the function body first so that all local variables and temporaries
  * can be hoisted as single DEFVAR instructions right after PUSHFRAME.
  */
-static void gen_function_impl(CodegenContext *ctx, const char *label,
-                              const ParamList *param_lists, int list_count,
-                              Symbol *receiver_symbol, ASTNode *body,
-                              bool is_unit_ret, CodeBuffer *target_buf) {
+static void gen_function_impl(CodegenContext* ctx, const char* label,
+                              const ParamList* param_lists, int list_count,
+                              Symbol* receiver_symbol, ASTNode* body,
+                              bool is_unit_ret, CodeBuffer* target_buf) {
   SavedFuncState saved = save_func_state(ctx);
 
   ctx->current_func_label = label;
@@ -1248,10 +1246,10 @@ static void gen_function_impl(CodegenContext *ctx, const char *label,
   }
   for (int i = 0; i < list_count; i++) {
     for (int j = 0; j < param_lists[i].param_count; j++) {
-      const Symbol *psym = (param_lists[i].param_symbols != NULL)
+      const Symbol* psym = (param_lists[i].param_symbols != NULL)
                                ? param_lists[i].param_symbols[j]
                                : NULL;
-      const char *pname = (param_lists[i].param_names != NULL)
+      const char* pname = (param_lists[i].param_names != NULL)
                               ? param_lists[i].param_names[j]
                               : NULL;
       if (psym != NULL && psym->codegen_name != NULL) {
@@ -1267,7 +1265,7 @@ static void gen_function_impl(CodegenContext *ctx, const char *label,
   if (body != NULL && body->kind == AST_BLOCK) {
     gen_block_value(ctx, body, true, is_unit_ret);
   } else if (body != NULL) {
-    char *val = gen_expr(ctx, body);
+    char* val = gen_expr(ctx, body);
     if (is_unit_ret) {
       emit(ctx, "MOVE GF@$retval nil@nil\n");
     } else {
@@ -1291,7 +1289,7 @@ static void gen_function_impl(CodegenContext *ctx, const char *label,
   }
   for (int i = 0; i < list_count; i++) {
     for (int j = 0; j < param_lists[i].param_count; j++) {
-      const Symbol *psym = (param_lists[i].param_symbols != NULL)
+      const Symbol* psym = (param_lists[i].param_symbols != NULL)
                                ? param_lists[i].param_symbols[j]
                                : NULL;
       if (psym != NULL && psym->codegen_name != NULL) {
@@ -1325,14 +1323,14 @@ static void gen_function_impl(CodegenContext *ctx, const char *label,
  * @brief Generates IFJcode26 for a top-level function or extension method
  * AST_FUNC_DEF node.
  */
-static void gen_func_def(CodegenContext *ctx, const ASTNode *func_node) {
+static void gen_func_def(CodegenContext* ctx, const ASTNode* func_node) {
   if (func_node == NULL || func_node->symbol == NULL ||
       func_node->symbol->function_info == NULL) {
     return;
   }
 
-  const FunctionInfo *info = func_node->symbol->function_info;
-  const char *label = info->codegen_label;
+  const FunctionInfo* info = func_node->symbol->function_info;
+  const char* label = info->codegen_label;
   bool is_unit_ret =
       (info->return_type != NULL && info->return_type->kind == TYPE_UNIT);
 
@@ -1341,7 +1339,7 @@ static void gen_func_def(CodegenContext *ctx, const ASTNode *func_node) {
                     is_unit_ret, &ctx->out_buf);
 }
 
-void codegen_generate(ASTNode *ast_root, FILE *out) {
+void codegen_generate(ASTNode* ast_root, FILE* out) {
   if (out == NULL) {
     out = stdout;
   }
@@ -1368,7 +1366,7 @@ void codegen_generate(ASTNode *ast_root, FILE *out) {
   // Emit all user functions and extension methods
   if (ast_root != NULL && ast_root->kind == AST_PROGRAM) {
     for (int i = 0; i < ast_root->data.block.count; i++) {
-      const ASTNode *item = ast_root->data.block.items[i];
+      const ASTNode* item = ast_root->data.block.items[i];
       if (item->kind == AST_FUNC_DEF) {
         gen_func_def(&ctx, item);
       } else if (item->kind == AST_EXT_BLOCK) {
@@ -1391,4 +1389,4 @@ void codegen_generate(ASTNode *ast_root, FILE *out) {
   buf_free(&ctx.lambdas_buf);
 }
 
-void codegen(ASTNode *ast_root) { codegen_generate(ast_root, stdout); }
+void codegen(ASTNode* ast_root) { codegen_generate(ast_root, stdout); }

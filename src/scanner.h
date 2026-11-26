@@ -14,7 +14,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "error.h"
 #include "token.h"
+#include "utils.h"
 
 #define STACK_MAX 128
 
@@ -38,7 +40,7 @@ typedef enum {
  * @brief Structure holding the complete state of the scanner
  */
 typedef struct {
-  FILE *source_file;
+  FILE* source_file;
   int current_line;
   int current_col;
 
@@ -47,7 +49,7 @@ typedef struct {
   int stack_top;
 
   // Dynamic buffer for temporary storage of lexemes (IDs, strings,...)
-  char *buffer;
+  char* buffer;
   int buffer_length;
   int buffer_capacity;
 
@@ -80,7 +82,7 @@ typedef struct {
  * @param scanner Pointer to the Scanner structure to be initialized
  * @param source Opened FILE pointer to the source code
  */
-void scanner_init(Scanner *scanner, FILE *source);
+void scanner_init(Scanner* scanner, FILE* source);
 
 /**
  * @brief Fetches the next token from the input stream
@@ -91,7 +93,7 @@ void scanner_init(Scanner *scanner, FILE *source);
  * @param scanner Pointer to the initialized Scanner structure
  * @return Token The next recognized token from the source code
  */
-Token get_next_token(Scanner *scanner);
+Token get_next_token(Scanner* scanner);
 
 /**
  * @brief Cleans up dynamically allocated resources
@@ -101,6 +103,6 @@ Token get_next_token(Scanner *scanner);
  *
  * @param scanner Pointer to the Scanner structure
  */
-void scanner_buffer_destroy(Scanner *scanner);
+void scanner_buffer_destroy(Scanner* scanner);
 
 #endif  // SCANNER_H

@@ -11,7 +11,10 @@
 #define EXPR_PARSER_H
 
 #include "ast.h"
+#include "error.h"
 #include "parser.h"
+#include "token.h"
+#include "utils.h"
 
 /**
  * @brief Parses an expression using precedence syntactic analysis (bottom-up)

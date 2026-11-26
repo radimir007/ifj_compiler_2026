@@ -15,6 +15,7 @@
 
 #include "ast.h"
 #include "symtable.h"
+#include "utils.h"
 
 /**
  * @brief Generates IFJcode26 target code for the decorated AST and writes it to
@@ -27,13 +28,13 @@
  * @param ast_root Root AST node of kind AST_PROGRAM
  * @param out Output file stream (defaults to stdout if NULL)
  */
-void codegen_generate(ASTNode *ast_root, FILE *out);
+void codegen_generate(ASTNode* ast_root, FILE* out);
 
 /**
  * @brief Convenience wrapper that generates IFJcode26 target code to stdout.
  *
  * @param ast_root Root AST node of kind AST_PROGRAM
  */
-void codegen(ASTNode *ast_root);
+void codegen(ASTNode* ast_root);
 
 #endif  // CODEGEN_H

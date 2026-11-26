@@ -12,8 +12,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include "utils.h"
-
 static const size_t PRIMES[] = {
     31,      67,      127,     257,      509,      1021,    2053,   4093,
     8191,    16381,   32749,   65521,    131071,   262139,  524287, 1048573,

@@ -15,9 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "error.h"
-#include "utils.h"
-
 // Initial size of the dynamic buffer for storing lexemes
 #define INITIAL_BUFFER_CAPACITY 32
 
@@ -30,7 +27,7 @@
  * @return TokenType The specific keyword token, or TOK_ID if it's a regular
  * identifier
  */
-static TokenType check_keyword(const char *str) {
+static TokenType check_keyword(const char* str) {
   // Standard keywords
   if (strcmp(str, "def") == 0) return TOK_DEF;
   if (strcmp(str, "do") == 0) return TOK_DO;
@@ -63,7 +60,7 @@ static TokenType check_keyword(const char *str) {
  * @param mode The mode to push
  * @return true if successful, false if the stack is full (stack overflow)
  */
-static bool push_mode(Scanner *scanner, ScannerMode mode) {
+static bool push_mode(Scanner* scanner, ScannerMode mode) {
   if (scanner->stack_top >= STACK_MAX - 1) {
     // Stack overflow - nesting is too deep
     die_internal("Mode stack overflow (nesting too deep).");
@@ -78,7 +75,7 @@ static bool push_mode(Scanner *scanner, ScannerMode mode) {
  * @param scanner Pointer to the Scanner structure
  * @return true if successful, false if trying to pop the last remaining mode
  */
-static bool pop_mode(Scanner *scanner) {
+static bool pop_mode(Scanner* scanner) {
   if (scanner->stack_top <= 0) {
     // Stack underflow - error, cannot pop the root MODE_NORMAL
     fprintf(stderr,
@@ -95,7 +92,7 @@ static bool pop_mode(Scanner *scanner) {
  * @param scanner Pointer to the Scanner structure
  * @return ScannerMode The active mode at the top of the stack
  */
-static ScannerMode current_mode(Scanner *scanner) {
+static ScannerMode current_mode(const Scanner* scanner) {
   /* stack_top is always >= 0 because:
   1. scanner_init() immediately pushes the base MODE_NORMAL, setting stack_top
   to 0
@@ -107,13 +104,13 @@ static ScannerMode current_mode(Scanner *scanner) {
 /**
  * @brief (Static) Appends a character to the scanner's dynamic buffer
  */
-static void append_to_buffer(Scanner *scanner, char c) {
+static void append_to_buffer(Scanner* scanner, char c) {
   // Check if more space is needed (including +1 for the null terminator)
   if (scanner->buffer_length + 1 >= scanner->buffer_capacity) {
     scanner->buffer_capacity *= 2;
     // xrealloc to automatically handle memory exhaustion by calling die()
     scanner->buffer =
-        (char *)xrealloc(scanner->buffer, scanner->buffer_capacity);
+        (char*)xrealloc(scanner->buffer, scanner->buffer_capacity);
   }
   scanner->buffer[scanner->buffer_length++] = c;
   // Ensure string is always null-terminated
@@ -123,7 +120,7 @@ static void append_to_buffer(Scanner *scanner, char c) {
 /**
  * @brief (Static) Clears the scanner's buffer for the next token
  */
-static void clear_buffer(Scanner *scanner) {
+static void clear_buffer(Scanner* scanner) {
   scanner->buffer_length = 0;
   if (scanner->buffer_capacity > 0) {
     scanner->buffer[0] = '\0';
@@ -138,7 +135,7 @@ static void clear_buffer(Scanner *scanner) {
  * @param spaces Number of spaces in the indentation
  * @return true if successful, false if stack is full
  */
-static bool push_indent(Scanner *scanner, int spaces) {
+static bool push_indent(Scanner* scanner, int spaces) {
   if (scanner->indent_top >= STACK_MAX - 1) {
     die_internal("Indentation stack overflow (nesting too deep).");
   }
@@ -152,7 +149,7 @@ static bool push_indent(Scanner *scanner, int spaces) {
  * @param scanner Pointer to the Scanner structure
  * @return true if successful, false if trying to pop the base level (0 spaces)
  */
-static bool pop_indent(Scanner *scanner) {
+static bool pop_indent(Scanner* scanner) {
   if (scanner->indent_top <= 0) {
     // Base indentation level (0 spaces) cannot be popped
     return false;
@@ -167,11 +164,11 @@ static bool pop_indent(Scanner *scanner) {
  * @param scanner Pointer to the Scanner structure
  * @return int Number of spaces at the current indentation level
  */
-static int current_indent(Scanner *scanner) {
+static int current_indent(const Scanner* scanner) {
   return scanner->indent_stack[scanner->indent_top];
 }
 
-void scanner_init(Scanner *scanner, FILE *source) {
+void scanner_init(Scanner* scanner, FILE* source) {
   if (!scanner) return;
 
   scanner->source_file = source;
@@ -196,11 +193,11 @@ void scanner_init(Scanner *scanner, FILE *source) {
   // Initialize dynamic buffer
   scanner->buffer_capacity = INITIAL_BUFFER_CAPACITY;
   scanner->buffer_length = 0;
-  scanner->buffer = (char *)xmalloc(scanner->buffer_capacity);
+  scanner->buffer = (char*)xmalloc(scanner->buffer_capacity);
   scanner->buffer[0] = '\0';
 }
 
-void scanner_buffer_destroy(Scanner *scanner) {
+void scanner_buffer_destroy(Scanner* scanner) {
   if (!scanner) return;
 
   // Safely free the buffer memory and avoid dangling pointers
@@ -216,7 +213,7 @@ void scanner_buffer_destroy(Scanner *scanner) {
  * @param scanner Pointer to the Scanner structure
  * @return int The read character or EOF
  */
-static int next_char(Scanner *scanner) {
+static int next_char(Scanner* scanner) {
   int c;
 
   // If there are characters in unget buffer, read from there first
@@ -244,7 +241,7 @@ static int next_char(Scanner *scanner) {
  * @param scanner Pointer to the Scanner structure
  * @param c The character to return to the stream
  */
-static void unget_char(Scanner *scanner, int c) {
+static void unget_char(Scanner* scanner, int c) {
   if (c != EOF) {
     // Use unget buffer
     if (scanner->unget_count < 4) {
@@ -266,8 +263,8 @@ static void unget_char(Scanner *scanner, int c) {
  * @brief (Static) Skips nested block comment and checks trailing chars after
  * newline
  */
-static void skip_block_comment(Scanner *scanner, bool *contained_newline,
-                               bool *hit_eof) {
+static void skip_block_comment(Scanner* scanner, bool* contained_newline,
+                               bool* hit_eof) {
   int nesting_level = 1;
   *contained_newline = false;
   *hit_eof = false;
@@ -322,7 +319,7 @@ static void skip_block_comment(Scanner *scanner, bool *contained_newline,
  * @param scanner Pointer to the initialized Scanner structure
  * @return Token The next recognized token from the source code
  */
-Token get_next_token(Scanner *scanner) {
+Token get_next_token(Scanner* scanner) {
   Token token;
   token.type = TOK_EOF;
   token.attribute.string_val = NULL;
@@ -760,7 +757,7 @@ Token get_next_token(Scanner *scanner) {
           token.type = check_keyword(scanner->buffer);
           if (token.type == TOK_ID) {
             token.attribute.string_val =
-                (char *)xmalloc(scanner->buffer_length + 1);
+                (char*)xmalloc(scanner->buffer_length + 1);
             strcpy(token.attribute.string_val, scanner->buffer);
           }
           return token;
@@ -950,7 +947,7 @@ Token get_next_token(Scanner *scanner) {
           }
 
           // Cleanup buffer (remove underscores)
-          char *clean_str = (char *)xmalloc(scanner->buffer_length + 1);
+          char* clean_str = (char*)xmalloc(scanner->buffer_length + 1);
           int j = 0;
           for (int i = 0; i < scanner->buffer_length; i++) {
             if (scanner->buffer[i] != '_') {
@@ -1003,14 +1000,14 @@ Token get_next_token(Scanner *scanner) {
               }
               token.type = TOK_STRING_LIT;
               token.attribute.string_val =
-                  (char *)xmalloc(scanner->buffer_length + 1);
+                  (char*)xmalloc(scanner->buffer_length + 1);
               strcpy(token.attribute.string_val, scanner->buffer);
               return token;
             } else {
               unget_char(scanner, next_next_c);
               // if empty string ""
               token.type = TOK_STRING_LIT;
-              token.attribute.string_val = (char *)xmalloc(1);
+              token.attribute.string_val = (char*)xmalloc(1);
               token.attribute.string_val[0] = '\0';
               return token;
             }
@@ -1059,7 +1056,7 @@ Token get_next_token(Scanner *scanner) {
             }
             token.type = TOK_STRING_LIT;
             token.attribute.string_val =
-                (char *)xmalloc(scanner->buffer_length + 1);
+                (char*)xmalloc(scanner->buffer_length + 1);
             strcpy(token.attribute.string_val, scanner->buffer);
             return token;
           }
@@ -1183,8 +1180,7 @@ Token get_next_token(Scanner *scanner) {
         // Return the accumulated string segment as a raw interpolated string
         // part
         token.type = TOK_INTERP_RAW;
-        token.attribute.string_val =
-            (char *)xmalloc(scanner->buffer_length + 1);
+        token.attribute.string_val = (char*)xmalloc(scanner->buffer_length + 1);
         strcpy(token.attribute.string_val, scanner->buffer);
         return token;
 
@@ -1268,8 +1264,7 @@ Token get_next_token(Scanner *scanner) {
         }
 
         token.type = TOK_INTERP_RAW;
-        token.attribute.string_val =
-            (char *)xmalloc(scanner->buffer_length + 1);
+        token.attribute.string_val = (char*)xmalloc(scanner->buffer_length + 1);
         strcpy(token.attribute.string_val, scanner->buffer);
         return token;
 
@@ -1297,7 +1292,7 @@ Token get_next_token(Scanner *scanner) {
           token.type = check_keyword(scanner->buffer);
           if (token.type == TOK_ID) {
             token.attribute.string_val =
-                (char *)xmalloc(scanner->buffer_length + 1);
+                (char*)xmalloc(scanner->buffer_length + 1);
             strcpy(token.attribute.string_val, scanner->buffer);
           }
           return token;

@@ -11,7 +11,9 @@
 #define SEMANTIC_H
 
 #include "ast.h"
+#include "error.h"
 #include "symtable.h"
+#include "utils.h"
 
 typedef struct Scope {
   struct Scope* parent;
