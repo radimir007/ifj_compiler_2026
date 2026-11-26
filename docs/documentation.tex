@@ -6,9 +6,8 @@
 \usepackage[left=2cm, right=2cm, top=2.5cm, bottom=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{hyperref}
-\usepackage{booktabs}
 \usepackage{float}
-\usepackage{longtable}
+\usepackage{pdflscape}
 
 \begin{document}
 
@@ -51,10 +50,19 @@
 \newpage
 
 \section{Rozdelenie práce v tíme}
-TODO
+\begin{itemize}
+    \item \textbf{Radovan Psotný (\texttt{xpsotnr00}):} TODO
+    \item \textbf{Markus Sedmák (\texttt{xsedmam00}):} implementácia syntaktického analyzátora (\texttt{parser}, \texttt{expr\_parser}), jednotkové testy pre lexikálny analyzátor, úvodné nastavenie \texttt{Makefile} a kostry dokumentácie, code review.
+    \item \textbf{Jakub Glézl (\texttt{xglezlj00}):} TODO
+    \item \textbf{Martin Viktor (\texttt{xviktom00}):} TODO
+\end{itemize}
 
 \section{Spôsob spolupráce a procesy}
-TODO
+\begin{itemize}
+    \item \textbf{Spolupráca a code review:} Postupovali sme po fázach prekladača tak, aby si každý vyskúšal každú časť práce. Jeden pripravil návrh, ďalší implementáciu, iný testy a následne prebehlo code review. Pracovali sme v samostatných vetvách v Gite a zmeny sa do spoločnej vetvy zlučovali cez pull requesty až po schválení (väčšinou) ostatnými členmi tímu.
+    \item \textbf{Testovanie:} Používali sme jednotkové testy pre jednotlivé časti prekladača (scanner, parser, sémantický analyzátor) spúšťané cez \texttt{make test}.
+    \item \textbf{Formátovanie kódu:} Na jednotný štýl kódu sme používali nástroj \texttt{clang-format} (štýl Google).
+\end{itemize}
 
 \section{Architektúra riešenia}
 TODO: schéma a stručný popis.
@@ -63,10 +71,56 @@ TODO: schéma a stručný popis.
 TODO: diagram automatu
 
 \section{Syntaktická analýza}
-TODO: navrhnutá LL gramatika, LL tabuľka
+Syntaktická analýza je rozdelená do dvoch častí a ako výstup vytvára abstraktný syntaktický strom (AST). Vytvára iba štruktúru a v následnej časti (sémantickej analýze) sa dekoruje strom. Modul \texttt{parser} kontroluje štruktúru programu (definície funkcií, príkazy, podmienky, cykly a rozšírenia) podľa navrhnutej LL gramatiky. Keď narazí na výraz, odovzdá ho modulu \texttt{expr\_parser}, ktorý výrazy spracúva pomocou precedenčnej tabuľky.
+
+\subsection{LL gramatika a LL tabuľka}
+\begin{figure}[H]
+    \centering
+    \includegraphics[page=1, width=0.95\linewidth, height=0.86\textheight, keepaspectratio, trim=1.4cm 1.2cm 1.4cm 1.2cm, clip]{LL-gramatika.pdf}
+    \caption{LL gramatika jazyka IFJ26 (1-52)}
+    \label{fig:ll_grammar_1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[page=2, width=0.95\linewidth, trim=1.4cm 18.2cm 1.4cm 1.2cm, clip]{LL-gramatika.pdf}
+    \caption{LL gramatika jazyka IFJ26 (53-70)}
+    \label{fig:ll_grammar_2}
+\end{figure}
+
+\begin{landscape}
+\begin{table}[H]
+    \centering
+    \includegraphics[page=1, width=0.98\linewidth, height=0.86\textheight, keepaspectratio, trim=0.5cm 0.5cm 0.5cm 0.5cm, clip]{LL-tabulka.pdf}
+    \caption{LL syntaktická rozkladová tabuľka jazyka IFJ26.}
+    \label{tab:ll_table}
+\end{table}
+\end{landscape}
+
+\subsection{Precedenčná analýza výrazov}
+Výrazy spracúva \texttt{expr\_parser} podľa precedenčnej tabuľky (Tabuľka~\ref{tab:prec}), ktorá určuje priority operátorov. Ako operand (\texttt{i}) berie literály, premenné, volania funkcií/metód, lambdy aj interpolované reťazce. Koniec výrazu (\texttt{\$}) spozná podľa nasledujúceho tokenu (napr. nový riadok, \texttt{then}, \texttt{do} alebo čiarka).
+
+\begin{table}[H]
+    \centering
+    \includegraphics[page=1, width=0.96\linewidth, trim=1.2cm 18.2cm 1.2cm 1.1cm, clip]{Precedencna-tabulka.pdf}
+    \caption{Precedenčná tabuľka pre analýzu výrazov.}
+    \label{tab:prec}
+\end{table}
 
 \section{Popis modulov}
-TODO
+\begin{description}
+    \item[\texttt{main.c}] TODO
+    \item[\texttt{scanner.c}, \texttt{scanner.h}] TODO
+    \item[\texttt{token.h}] TODO
+    \item[\texttt{parser.c}, \texttt{parser.h}] Syntaktický analyzátor, ktorý kontroluje štruktúru programu podľa LL gramatiky a skladá výsledný AST.
+    \item[\texttt{expr\_parser.c}, \texttt{expr\_parser.h}] Precedenčný analyzátor, ktorý spracúva výrazy podľa precedenčnej tabuľky a vytvára pre ne podstromy AST.
+    \item[\texttt{ast.c}, \texttt{ast.h}] TODO
+    \item[\texttt{symtable.c}, \texttt{symtable.h}] TODO
+    \item[\texttt{semantic.c}, \texttt{semantic.h}] TODO
+    \item[\texttt{codegen.c}, \texttt{codegen.h}] TODO
+    \item[\texttt{error.c}, \texttt{error.h}] TODO
+    \item[\texttt{utils.c}, \texttt{utils.h}] TODO
+\end{description}
 
 \section{Využitie AI nástrojov}
 TODO
