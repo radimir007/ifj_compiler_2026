@@ -443,9 +443,9 @@ Token get_next_token(Scanner *scanner) {
     if (scanner->paren_count > 0) {
       // Lines inside parentheses must be indented more than the logical line
       if (space_count <= current_level) {
-        raise_lexical_error(scanner->current_line,
-                            "lines inside parentheses must be indented more "
-                            "than the logical line");
+        raise_syntax_error(scanner->current_line, scanner->current_col,
+                           "lines inside parentheses must be indented more "
+                           "than the logical line");
       }
       // Do not emit INDENT/DEDENT tokens, proceed to the main FSM
     } else {
@@ -683,12 +683,29 @@ Token get_next_token(Scanner *scanner) {
           case ';':
             token.type = TOK_SEMICOLON;
             return token;
-          case '.':
+          case '.': {
+            // Check if dot is not a start of double literal
+            int check_c = next_char(scanner);
+            unget_char(scanner, check_c);
+            if (check_c != EOF && isdigit(check_c)) {
+              break;
+            }
             token.type = TOK_DOT;
             return token;
-          case '@':
+          }
+          case '@': {
+            // Check if no whitespaces of any kind are present after TOK_AT
+            int next_c = next_char(scanner);
+            unget_char(scanner, next_c);
+            if (next_c == ' ' || next_c == '\t' || next_c == '\r' ||
+                next_c == '\n') {
+              raise_syntax_error(
+                  scanner->current_line, scanner->current_col,
+                  "whitespace is not allowed between '@' and 'main'");
+            }
             token.type = TOK_AT;
             return token;
+          }
         }
 
         // Identifiers, keywords, and interpolated string starts
@@ -733,10 +750,11 @@ Token get_next_token(Scanner *scanner) {
             }
           }
 
-          // Underscore alone is not a valid identifier
+          // Underscore alone is not a valid identifier, but we need to pass it
+          // into parser, because it is syntax error
           if (strcmp(scanner->buffer, "_") == 0) {
-            raise_lexical_error(scanner->current_line,
-                                "underscore alone is not a valid identifier");
+            token.type = TOK_UNDERSCORE;
+            return token;
           }
 
           token.type = check_keyword(scanner->buffer);
@@ -917,16 +935,16 @@ Token get_next_token(Scanner *scanner) {
             is_double = true;
             int after_suffix = next_char(scanner);
             if (isalnum(after_suffix) || after_suffix == '_') {
-              raise_lexical_error(scanner->current_line,
-                                  "invalid suffix for numeric literal");
+              raise_syntax_error(scanner->current_line, scanner->current_col,
+                                 "invalid suffix for numeric literal");
             }
             unget_char(scanner, after_suffix);
           } else if (next_c == 'f' || next_c == 'F') {
             raise_lexical_error(scanner->current_line,
                                 "suffix f/F is not supported");
           } else if (isalpha(next_c) || next_c == '_') {
-            raise_lexical_error(scanner->current_line,
-                                "invalid suffix for numeric literal");
+            raise_syntax_error(scanner->current_line, scanner->current_col,
+                               "invalid suffix for numeric literal");
           } else {
             unget_char(scanner, next_c);
           }

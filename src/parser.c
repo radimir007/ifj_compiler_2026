@@ -515,6 +515,9 @@ ASTNode* parse_call_or_tail(Parser* p, ASTNode* current_node) {
       free(current_node);  // free only wrapper, ownership of 'name' moves to
                            // AST_CALL
       current_node = ast_new_call(name, line);
+    } else if (current_node->kind != AST_CALL &&
+               current_node->kind != AST_METHOD_CALL) {
+      current_node = ast_new_expr_call(current_node, current_node->line);
     }
 
     next_token(p);  // consume '('
@@ -660,7 +663,8 @@ static ASTNode* parse_block(Parser* p) {
  * @return AST_BLOCK or expression ASTNode*
  */
 static ASTNode* parse_func_body(Parser* p) {
-  if (p->current_token.type == TOK_INDENT) {
+  if (p->current_token.type == TOK_NEWLINE) {
+    next_token(p);
     return parse_block(p);
   } else {
     return parse_expr(p);
@@ -689,7 +693,6 @@ static ASTNode* parse_func_def(Parser* p, bool is_main) {
   Type* ret_type = parse_optional_type(p);
 
   check_token(p, TOK_ASSIGN, "Expected '=' after function header");
-  skip_optional_newline(p);
   ASTNode* body = parse_func_body(p);
 
   return ast_new_func_def(func_name, is_main, ret_type, list_count, param_lists,
@@ -832,12 +835,9 @@ static void parse_top_level_list(Parser* p, ASTNode* program) {
 ASTNode* parse_lambda_body(Parser* p) {
   if (p->current_token.type == TOK_NEWLINE) {
     next_token(p);
-  }
-  if (p->current_token.type == TOK_INDENT) {
     return parse_block(p);
-  } else {
-    return parse_expr(p);
   }
+  return parse_expr(p);
 }
 
 /**
@@ -912,12 +912,9 @@ ASTNode* parse_lambda_expr(Parser* p) {
  */
 ASTNode* parse(Scanner* scanner) {
   Parser p;
+  memset(&p, 0, sizeof(Parser));
   p.scanner = scanner;
-  p.current_token.attribute.string_val = NULL;
-  p.lookahead_count = 0;
-  for (int i = 0; i < LOOKAHEAD_MAX; i++) {
-    p.lookahead_buf[i].attribute.string_val = NULL;
-  }
+  p.current_token.type = TOK_EOF;
   next_token(&p);
 
   check_prologue(&p);

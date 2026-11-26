@@ -54,11 +54,10 @@ static void teardown_scanner(Scanner *sc, FILE *f) {
  * 
  * @param input The malformed source code string
  */
-static void assert_lexical_error(const char *input) {
+static void assert_scanner_exit(const char *input, int expected_code) {
     pid_t pid = fork();
     assert(pid >= 0);
     if (pid == 0) {
-        // Suppress stderr output from die() during negative tests
         FILE *devnull = fopen("/dev/null", "w");
         if (devnull) {
             dup2(fileno(devnull), STDERR_FILENO);
@@ -74,14 +73,25 @@ static void assert_lexical_error(const char *input) {
             }
         }
         teardown_scanner(&sc, f);
-        // If it reached here without calling die(), it incorrectly accepted the input
         exit(0);
     }
 
     int status;
     waitpid(pid, &status, 0);
     assert(WIFEXITED(status));
-    assert(WEXITSTATUS(status) == 1);
+    if (WEXITSTATUS(status) != expected_code) {
+        fprintf(stderr, "assert_scanner_exit failed!\nInput: %s\nExpected: %d, actual: %d\n",
+                input, expected_code, WEXITSTATUS(status));
+    }
+    assert(WEXITSTATUS(status) == expected_code);
+}
+
+static void assert_lexical_error(const char *input) {
+    assert_scanner_exit(input, 1);
+}
+
+static void assert_syntax_error(const char *input) {
+    assert_scanner_exit(input, 2);
 }
 
 /**
@@ -273,7 +283,7 @@ static void test_multiline_strings(void) {
  * @brief Tests all arithmetic, relational, logical operators and delimiters
  */
 static void test_operators_and_delimiters(void) {
-    const char *input = "+ - * / == != < <= > >= = => ( ) { } : , ; . @ ! && ||";
+    const char *input = "+ - * / == != < <= > >= = => ( ) { } : , ; . ! && ||";
     Scanner sc;
     FILE *f = setup_scanner(&sc, input);
 
@@ -282,7 +292,7 @@ static void test_operators_and_delimiters(void) {
         TOK_EQ, TOK_NEQ, TOK_LT, TOK_LE, TOK_GT, TOK_GE,
         TOK_ASSIGN, TOK_ARROW,
         TOK_LPAREN, TOK_RPAREN, TOK_LBRACE, TOK_RBRACE,
-        TOK_COLON, TOK_COMMA, TOK_SEMICOLON, TOK_DOT, TOK_AT,
+        TOK_COLON, TOK_COMMA, TOK_SEMICOLON, TOK_DOT,
         TOK_NEG, TOK_AND, TOK_OR,
         TOK_EOF
     };
@@ -471,7 +481,7 @@ static void test_invalid_inputs(void) {
     assert_lexical_error("1e");
     assert_lexical_error("1e+");
     assert_lexical_error("3.14f");
-    assert_lexical_error("42xyz");
+    assert_syntax_error("42xyz");
 
     // 2. Invalid string literals
     assert_lexical_error("\"unclosed string");
@@ -479,7 +489,16 @@ static void test_invalid_inputs(void) {
     assert_lexical_error("\"\"\"unclosed multiline string");
 
     // 3. Underscore alone as identifier
-    assert_lexical_error("val _ = 5");
+    {
+        Scanner sc;
+        FILE *f = setup_scanner(&sc, "val _ = 5");
+        assert(get_next_token(&sc).type == TOK_VAL);
+        assert(get_next_token(&sc).type == TOK_UNDERSCORE);
+        assert(get_next_token(&sc).type == TOK_ASSIGN);
+        assert(get_next_token(&sc).type == TOK_INT_LIT);
+        assert(get_next_token(&sc).type == TOK_EOF);
+        teardown_scanner(&sc, f);
+    }
 
     // 4. Invalid comments
     assert_lexical_error("/* unclosed comment");
@@ -499,14 +518,14 @@ static void test_invalid_inputs(void) {
     assert_lexical_error("s\"unclosed interp");
 
     // 8. Invalid numeric suffixes after d/D and tab indentation before code
-    assert_lexical_error("3.14do");
-    assert_lexical_error("10d_1");
-    assert_lexical_error("1.5dd");
+    assert_syntax_error("3.14do");
+    assert_syntax_error("10d_1");
+    assert_syntax_error("1.5dd");
     assert_lexical_error("  \tval x = 1\n");
 
     // 9. Invalid indentation inside parentheses and invalid multiline block comment
-    assert_lexical_error("val x = (\n1 + 2\n)\n");
-    assert_lexical_error("def foo(): Unit =\n    val x = (\n    1 + 2\n    )\n");
+    assert_syntax_error("val x = (\n1 + 2\n)\n");
+    assert_syntax_error("def foo(): Unit =\n    val x = (\n    1 + 2\n    )\n");
     assert_lexical_error("val x = (1 + /* multi\n    line */ 2)\n");
 
     printf("  [PASS] test_invalid_inputs\n");

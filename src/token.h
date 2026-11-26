@@ -80,10 +80,11 @@ typedef enum {
   TOK_OR,         // ||    (BOOLTHEN)
 
   // Special
-  TOK_NEWLINE,  // End of line
-  TOK_INDENT,   // (tab) Increase of indentation level
-  TOK_DEDENT,   // Decrease of indentation level
-  TOK_EOF,      // End of file
+  TOK_NEWLINE,    // End of line
+  TOK_INDENT,     // (tab) Increase of indentation level
+  TOK_DEDENT,     // Decrease of indentation level
+  TOK_EOF,        // End of file
+  TOK_UNDERSCORE  // Added just for checking if it doesn't stand somewhere alone
 } TokenType;
 
 /**

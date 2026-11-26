@@ -405,6 +405,7 @@ static void collect_local_vars(CodegenContext *ctx, const ASTNode *node) {
     case AST_CALL:
     case AST_METHOD_CALL:
       collect_local_vars(ctx, node->data.call.receiver);
+      collect_local_vars(ctx, node->data.call.callee_expr);
       for (int i = 0; i < node->data.call.call_list_count; i++) {
         for (int j = 0; j < node->data.call.arg_lists[i].arg_count; j++) {
           collect_local_vars(ctx, node->data.call.arg_lists[i].args[j]);
@@ -557,6 +558,9 @@ static void emit_builtins(CodeBuffer *out) {
              "LABEL fn$readLine\n"
              "PUSHFRAME\n"
              "READ GF@$retval string\n"
+             "JUMPIFNEQ fn$readLine$done GF@$retval nil@nil\n"
+             "MOVE GF@$retval string@\n"
+             "LABEL fn$readLine$done\n"
              "POPFRAME\n"
              "RETURN\n");
 
@@ -566,6 +570,9 @@ static void emit_builtins(CodeBuffer *out) {
              "LABEL fn$readInt\n"
              "PUSHFRAME\n"
              "READ GF@$retval int\n"
+             "JUMPIFNEQ fn$readInt$done GF@$retval nil@nil\n"
+             "MOVE GF@$retval int@0\n"
+             "LABEL fn$readInt$done\n"
              "POPFRAME\n"
              "RETURN\n");
 
@@ -575,6 +582,9 @@ static void emit_builtins(CodeBuffer *out) {
              "LABEL fn$readDouble\n"
              "PUSHFRAME\n"
              "READ GF@$retval float\n"
+             "JUMPIFNEQ fn$readDouble$done GF@$retval nil@nil\n"
+             "MOVE GF@$retval float@0x0p+0\n"
+             "LABEL fn$readDouble$done\n"
              "POPFRAME\n"
              "RETURN\n");
 
@@ -584,6 +594,9 @@ static void emit_builtins(CodeBuffer *out) {
              "LABEL fn$readBoolean\n"
              "PUSHFRAME\n"
              "READ GF@$retval bool\n"
+             "JUMPIFNEQ fn$readBoolean$done GF@$retval nil@nil\n"
+             "MOVE GF@$retval bool@false\n"
+             "LABEL fn$readBoolean$done\n"
              "POPFRAME\n"
              "RETURN\n");
 
@@ -805,22 +818,7 @@ static char *gen_bin_op(CodegenContext *ctx, ASTNode *node) {
           node->inferred_type->kind == TYPE_DOUBLE) {
         emit(ctx, "DIV %s %s %s\n", res, left, right);
       } else {
-        // IFJ26 Int '/' rounds toward zero, while IDIV rounds toward -inf
-        char *lbl_done = alloc_label(ctx, "idiv_done");
-        char *tmp_cond = alloc_temp(ctx);
-        char *tmp_prod = alloc_temp(ctx);
-
         emit(ctx, "IDIV %s %s %s\n", res, left, right);
-        emit(ctx, "LT %s %s int@0\n", tmp_cond, res);
-        emit(ctx, "JUMPIFEQ %s %s bool@false\n", lbl_done, tmp_cond);
-        emit(ctx, "MUL %s %s %s\n", tmp_prod, res, right);
-        emit(ctx, "JUMPIFEQ %s %s %s\n", lbl_done, tmp_prod, left);
-        emit(ctx, "ADD %s %s int@1\n", res, res);
-        emit(ctx, "LABEL %s\n", lbl_done);
-
-        xfree(lbl_done);
-        xfree(tmp_cond);
-        xfree(tmp_prod);
       }
       break;
 
@@ -956,43 +954,54 @@ static char *gen_expr(CodegenContext *ctx, ASTNode *node) {
     }
 
     case AST_CALL: {
-      const Symbol *sym = node->symbol;
-      if (sym != NULL && sym->entry_type == FUNCTION) {
-        const FunctionInfo *info = sym->function_info;
-        char *label_copy = NULL;
-        if (info->codegen_label != NULL) {
-          label_copy = cg_strdup(info->codegen_label);
-        } else {
-          int len = snprintf(NULL, 0, "fn$%s", node->data.call.callee_name);
-          label_copy = (char *)xmalloc((size_t)len + 1);
-          snprintf(label_copy, (size_t)len + 1, "fn$%s",
-                   node->data.call.callee_name);
-        }
-
-        res = emit_call_lists(ctx, label_copy, node->data.call.arg_lists, 0,
-                              info->list_count, NULL);
-        xfree(label_copy);
-
-        // Support chained calls when a function returns a lambda:
-        // make()(arg1)(arg2)
-        for (int i = info->list_count; i < node->data.call.call_list_count;
-             i++) {
-          char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
-                                           i, i + 1, NULL);
-          xfree(res);
-          res = next_res;
-        }
-      } else {
-        // Calling a variable containing a lambda/function reference
-        const char *cg_name =
-            resolve_var_codegen_name(ctx, sym, node->data.call.callee_name);
-        res = make_lf_operand(cg_name);
-
+      if (node->data.call.callee_expr != NULL) {
+        res = gen_expr(ctx, node->data.call.callee_expr);
         for (int i = 0; i < node->data.call.call_list_count; i++) {
           char *next_res = emit_call_lists(ctx, res, node->data.call.arg_lists,
                                            i, i + 1, NULL);
           xfree(res);
           res = next_res;
+        }
+        break;
+      } else {
+        const Symbol *sym = node->symbol;
+        if (sym != NULL && sym->entry_type == FUNCTION) {
+          const FunctionInfo *info = sym->function_info;
+          char *label_copy = NULL;
+          if (info->codegen_label != NULL) {
+            label_copy = cg_strdup(info->codegen_label);
+          } else {
+            int len = snprintf(NULL, 0, "fn$%s", node->data.call.callee_name);
+            label_copy = (char *)xmalloc((size_t)len + 1);
+            snprintf(label_copy, (size_t)len + 1, "fn$%s",
+                     node->data.call.callee_name);
+          }
+
+          res = emit_call_lists(ctx, label_copy, node->data.call.arg_lists, 0,
+                                info->list_count, NULL);
+          xfree(label_copy);
+
+          // Support chained calls when a function returns a lambda:
+          // make()(arg1)(arg2)
+          for (int i = info->list_count; i < node->data.call.call_list_count;
+               i++) {
+            char *next_res = emit_call_lists(
+                ctx, res, node->data.call.arg_lists, i, i + 1, NULL);
+            xfree(res);
+            res = next_res;
+          }
+        } else {
+          // Calling a variable containing a lambda/function reference
+          const char *cg_name =
+              resolve_var_codegen_name(ctx, sym, node->data.call.callee_name);
+          res = make_lf_operand(cg_name);
+
+          for (int i = 0; i < node->data.call.call_list_count; i++) {
+            char *next_res = emit_call_lists(
+                ctx, res, node->data.call.arg_lists, i, i + 1, NULL);
+            xfree(res);
+            res = next_res;
+          }
         }
       }
       break;
