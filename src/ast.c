@@ -12,8 +12,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "utils.h"
-
 static ASTNode* ast_new_node(ASTNodeKind kind, int line) {
   ASTNode* node = (ASTNode*)xmalloc(sizeof(ASTNode));
   memset(node, 0, sizeof(ASTNode));

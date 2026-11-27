@@ -14,10 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ast.h"
-#include "symtable.h"
-#include "utils.h"
-
 static ASTNode* g_ast_root = NULL;
 static Scope* g_popped_scopes = NULL;
 
@@ -751,7 +747,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
 
     case AST_CALL: {
       if (expression->data.call.callee_expr != NULL) {
-        Type* curr_type =
+        const Type* curr_type =
             analyze_expr(semantic_context, expression->data.call.callee_expr);
         if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
           semantic_error(expression->line, ERR_SEM_TYPE,
@@ -826,7 +822,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
 
           // Support chained calls when a function returns a lambda (e.g.
           // make()(5))
-          Type* curr_type = info->return_type;
+          const Type* curr_type = info->return_type;
           for (int i = info->list_count;
                i < expression->data.call.call_list_count; i++) {
             if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
@@ -863,7 +859,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
                            expression->data.call.callee_name);
           }
 
-          Type* curr_type = symbol->type;
+          const Type* curr_type = symbol->type;
           for (int i = 0; i < expression->data.call.call_list_count; i++) {
             if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
               semantic_error(expression->line, ERR_SEM_CALL,
@@ -947,7 +943,7 @@ static Type* analyze_expr(SemanticContext* semantic_context,
       }
 
       // Support chained calls if method returns a function type
-      Type* curr_type = info->return_type;
+      const Type* curr_type = info->return_type;
       for (int i = info->list_count; i < expression->data.call.call_list_count;
            i++) {
         if (curr_type == NULL || curr_type->kind != TYPE_FUNC) {
@@ -1613,9 +1609,9 @@ void scope_insert(ScopeStack* scope_stack, Symbol* symbol, char* name,
 
 Symbol* scope_lookup(ScopeStack* scope_stack, char* name, int line) {
   Scope* stack_top = scope_stack->stack_top;
-  SymtableSlot* target = NULL;
 
   while (stack_top != NULL) {
+    const SymtableSlot* target = NULL;
     target = symtable_search(stack_top->symtable, name);
 
     if (target != NULL) {

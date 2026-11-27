@@ -14,6 +14,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "utils.h"
+
 #define DEFAULT_TABLE_SIZE 31
 #define DEFAULT_STEP_SIZE 2
 #define RESIZE_THRESHOLD 0.6

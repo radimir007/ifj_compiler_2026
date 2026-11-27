@@ -18,12 +18,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ast.h"
-#include "error.h"
-#include "parser.h"
-#include "token.h"
-#include "utils.h"
-
 // Forward declarations from parser.c
 extern ASTNode* parse_call_or_tail(Parser* p, ASTNode* current_node);
 extern ASTNode* parse_lambda_body(Parser* p);

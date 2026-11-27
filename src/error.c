@@ -7,11 +7,10 @@
  * @author Radovan Psotny (xpsotnr00)
  * @author Markus Sedmak (xsedmam00)
  * @author Jakub Glezl (xglezlj00)
+ * @author Martin Viktor (xviktom00)
  */
 
 #include "error.h"
-
-#include "utils.h"
 
 void raise_lexical_error(int line, const char* format, ...) {
   fprintf(stderr, "Lexical error (Line %d): ", line);

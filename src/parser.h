@@ -17,25 +17,27 @@
 #include <stdlib.h>
 
 #include "ast.h"
+#include "error.h"
 #include "scanner.h"
 #include "token.h"
+#include "utils.h"
 
 typedef struct {
-  Scanner *scanner;
+  Scanner* scanner;
   Token current_token;
   Token lookahead_buf[LOOKAHEAD_MAX];
   int lookahead_count;
 } Parser;
 
-ASTNode *parse(Scanner *scanner);
-void next_token(Parser *p);
-Token peek_token(Parser *p);
-Token peek_token_nth(Parser *p, int n);
-void check_token(Parser *p, TokenType expected, const char *err_msg);
+ASTNode* parse(Scanner* scanner);
+void next_token(Parser* p);
+Token peek_token(Parser* p);
+Token peek_token_nth(Parser* p, int n);
+void check_token(Parser* p, TokenType expected, const char* err_msg);
 
-ASTNode *parse_call_or_tail(Parser *p, ASTNode *current_node);
-ASTNode *parse_lambda_body(Parser *p);
-ASTNode *parse_lambda_expr(Parser *p);
-ASTNode *parse_interp_body(Parser *p);
+ASTNode* parse_call_or_tail(Parser* p, ASTNode* current_node);
+ASTNode* parse_lambda_body(Parser* p);
+ASTNode* parse_lambda_expr(Parser* p);
+ASTNode* parse_interp_body(Parser* p);
 
 #endif  // PARSER_H

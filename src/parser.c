@@ -14,10 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ast.h"
-#include "error.h"
 #include "expr_parser.h"
-#include "utils.h"
 
 /**
  * @brief Helper to safely duplicate string onto heap before next_token() frees

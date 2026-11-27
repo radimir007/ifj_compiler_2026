@@ -97,7 +97,7 @@ typedef struct {
   union {
     long long int_val;
     double double_val;
-    char *string_val;
+    char* string_val;
   } attribute;
   int line;
   int col;

@@ -13,6 +13,7 @@
 #include <stdbool.h>
 
 #include "symtable.h"
+#include "utils.h"
 
 typedef enum {
   // Top level
