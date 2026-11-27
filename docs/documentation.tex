@@ -1,82 +1,280 @@
 \documentclass[11pt, a4paper]{article}
 
-\usepackage[slovak]{babel}
 \usepackage[utf8]{inputenc}
+\usepackage{lmodern}
 \usepackage[T1]{fontenc}
-\usepackage[left=2cm, right=2cm, top=2.5cm, bottom=2.5cm]{geometry}
+\usepackage[slovak]{babel}
+\usepackage[
+    textwidth=17cm,
+    textheight=24cm,
+    left=2cm,
+    top=3cm
+]{geometry}
+\usepackage{indentfirst}
+\usepackage[nopatch=item]{microtype}
 \usepackage{graphicx}
-\usepackage{hyperref}
-\usepackage{booktabs}
 \usepackage{float}
-\usepackage{longtable}
+\usepackage{pdflscape}
+\usepackage[unicode, hidelinks]{hyperref}
+
+\hypersetup{
+    pdftitle={Implementácia prekladača imperatívneho jazyka IFJ26},
+    pdfauthor={Radovan Psotný, Markus Sedmák, Jakub Glézl, Martin Viktor}
+}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\tolerance=1000
+\setlength{\emergencystretch}{4em}
 
 \begin{document}
 
+\pagenumbering{gobble}
 \begin{titlepage}
     \begin{center}
-        {\LARGE\scshape Vysoké učení technické v Brně}\\[0.5cm]
-        {\Large\scshape Fakulta informačních technologií}
-        
-        \vfill
-        
+        \Huge
+        \textsc{Vysoké učení technické v~Brně}\\[0.4em]
+        \huge
+        \textsc{Fakulta informačních technologií}\\
+        \vspace{\stretch{0.382}}
         {\Huge\bfseries Implementácia prekladača imperatívneho jazyka IFJ26}
-        
-        \vfill
-        
-        \begin{table}[H]
-            \centering
-            \Large
-            \renewcommand{\arraystretch}{1.3}
-            \begin{tabular}{llc}
-                \textbf{Radovan Psotný} & \textbf{xpsotnr00} & \textbf{281877} \\
-                Markus Sedmák & xsedmam00 & 282226 \\
-                Jakub Glézl & xglezlj00 & 282089 \\
-                Martin Viktor & xviktom00 & 282451 \\
-            \end{tabular}
-        \end{table}
-        
-        \vspace{1.5cm}
-        
-        \begin{flushleft}
-            \large
-            \textbf{Zvolený variant (TS):} TRP-izp\\[0.2cm]
-            \textbf{Rozdelenie bodov:} R. Psotný: 25\,\%, M. Sedmák: 25\,\%, J. Glézl: 25\,\%, M. Viktor: 25\,\%\\[0.2cm]
-            \textbf{Rozšírenia:} FUNEXP, BOOLTHEN, INTERPOLATEDS, LAMBDAS, EXTKW, PARAMLISTS\\[0.2cm]
-            \textbf{Git repozitár:} \url{https://github.com/radimir007/ifj_compiler_2026}
-        \end{flushleft}
+
+        \vspace{1.6cm}
+
+        {\Large
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{llc}
+            \textbf{Radovan Psotný} & \textbf{xpsotnr00} & \textbf{281877} \\
+            Markus Sedmák & xsedmam00 & 282226 \\
+            Jakub Glézl & xglezlj00 & 282089 \\
+            Martin Viktor & xviktom00 & 282451 \\
+        \end{tabular}}
+
+        \vspace{\stretch{0.618}}
     \end{center}
+
+    \noindent
+    {\normalsize
+        \textbf{Zvolený variant (TS):} TRP-izp\\[0.2cm]
+        \textbf{Rozdelenie bodov:} R.~Psotný:~25\,\%, M.~Sedmák:~25\,\%, J.~Glézl:~25\,\%, M.~Viktor:~25\,\%\\[0.2cm]
+        \textbf{Rozšírenia:} FUNEXP, BOOLTHEN, INTERPOLATEDS, LAMBDAS, EXTKW, PARAMLISTS\\[0.2cm]
+        \textbf{Git repozitár:} \url{https://github.com/radimir007/ifj_compiler_2026}\\[0.6cm]
+        \today
+    }
 \end{titlepage}
+
+\newpage
+\pagenumbering{arabic}
 
 \tableofcontents
 \newpage
 
-\section{Rozdelenie práce v tíme}
-TODO
+\section{Rozdelenie práce v~tíme}
+\begin{itemize}
+    \item \textbf{Radovan Psotný (\texttt{xpsotnr00}):} návrh a~implementácia dátových štruktúr (\texttt{ast.c}, \texttt{ast.h}, \texttt{symtable.c}, \texttt{symtable.h}), implementácia sémantického analyzátora (\texttt{semantic.c}, \texttt{semantic.h}), vedenie tímu, dokumentácia, code review.
+    \item \textbf{Markus Sedmák (\texttt{xsedmam00}):} implementácia syntaktického analyzátora (\texttt{parser}, \texttt{expr\_parser}), jednotkové testy pre lexikálny analyzátor, úvodné nastavenie \texttt{Makefile} a~kostry dokumentácie, code review.
+    \item \textbf{Jakub Glézl (\texttt{xglezlj00}):} implementácia lexikálneho analyzátora (\texttt{scanner.c}, \texttt{scanner.h}) vrátane podpory odsadenia a~rozšírení, jednotkové testy pre sémantický analyzátor, dokumentácia, code review.
+    \item \textbf{Martin Viktor (\texttt{xviktom00}):} implementácia generátora cieľového kódu (\texttt{codegen.c}, \texttt{codegen.h}), definícia tokenov (\texttt{token.h}), jednotkové testy pre syntaktický analyzátor, dokumentácia, code review.
+\end{itemize}
 
-\section{Spôsob spolupráce a procesy}
-TODO
+\section{Spôsob spolupráce a~procesy}
+\begin{itemize}
+    \item \textbf{Spolupráca a~code review:} Postupovali sme po fázach prekladača tak, aby si každý vyskúšal každú časť práce. Jeden pripravil návrh, ďalší implementáciu, iný testy a~následne prebehlo code review. Pracovali sme v~samostatných vetvách v~Gite a~zmeny sa do spoločnej vetvy zlučovali cez pull requesty až po schválení (väčšinou) ostatnými členmi tímu.
+    \item \textbf{Testovanie:} Používali sme jednotkové testy pre jednotlivé časti prekladača (scanner, parser, sémantický analyzátor) spúšťané cez \texttt{make test}.
+    \item \textbf{Formátovanie kódu:} Na jednotný štýl kódu sme používali nástroj \texttt{clang-format} (štýl Google).
+\end{itemize}
 
 \section{Architektúra riešenia}
-TODO: schéma a stručný popis.
+Prekladač je navrhnutý ako viacfázová konzolová aplikácia (filter) riadená modulom \texttt{main.c}, ktorá číta zdrojový kód v~jazyku IFJ26 zo štandardného vstupu (\texttt{stdin}) a~generuje cieľový kód \texttt{IFJcode26} na štandardný výstup (\texttt{stdout}). Prehľad modulov, dátových tokov a~odovzdávaných štruktúr zachytáva bloková schéma (Obr.~\ref{fig:architecture}).
+
+\begin{itemize}
+    \item \textbf{Lexikálna analýza (\texttt{scanner}):} Načítava vstupné znaky zo \texttt{stdin} a~na vyžiadanie funkcie \texttt{get\_next\_token} odovzdáva syntaktickému analyzátoru postupnosť tokenov v~štruktúre \texttt{Token}.
+    \item \textbf{Syntaktická analýza (\texttt{parser}, \texttt{expr\_parser}):} Podľa LL gramatiky a~precedenčnej tabuľky overuje syntaktickú správnosť programu a~buduje surový abstraktný syntaktický strom (\texttt{ASTNode}).
+    \item \textbf{Sémantická analýza (\texttt{semantic}) a~tabuľka symbolov (\texttt{symtable}):} V~dvoch priechodoch nad AST vykonáva registráciu signatúr, typovú kontrolu, odvodzovanie typov a~kontrolu rozsahov platnosti nad zásobníkom tabuliek symbolov (\texttt{ScopeStack}). Uzly AST obohacuje o~sémantické anotácie (\texttt{inferred\_type}, priamy ukazovateľ \texttt{symbol} do tabuľky symbolov a~príznak \texttt{needs\_int2float}).
+    \item \textbf{Generovanie cieľového kódu (\texttt{codegen}):} Prechádza anotovaný AST (pričom využíva uložené odkazy \texttt{Symbol*} bez opätovného vyhľadávania v~tabuľke symbolov) a~vypisuje inštrukcie jazyka \texttt{IFJcode26} na \texttt{stdout}.
+    \item \textbf{Obsluha chýb a~pomocné funkcie (\texttt{error}, \texttt{utils}):} Lexikálny, syntaktický aj sémantický analyzátor pri zistení chyby vypisujú diagnostické hlásenie na \texttt{stderr} a~ukončujú preklad s~príslušným návratovým kódom. Modul \texttt{utils} zabezpečuje pre všetky časti prekladača bezpečnú alokáciu pamäte a~ukončenie s~internou chybou~99 pri zlyhaní.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[page=1, width=\linewidth]{architektura-prekladaca-IFJ26.pdf}
+    \caption{Bloková schéma architektúry prekladača IFJ26 a~dátových tokov medzi modulmi.}
+    \label{fig:architecture}
+\end{figure}
 
 \section{Lexikálny analyzátor (Konečný automat)}
-TODO: diagram automatu
+Lexikálny analyzátor (\texttt{scanner.c}, \texttt{scanner.h}) je implementovaný na základe deterministického konečného automatu (Obr.~\ref{fig:fsm}). Jeho vnútorný stav uchováva štruktúra \texttt{Scanner}, inicializovaná funkciou \texttt{scanner\_init}; jej interný dynamický buffer uvoľňuje funkcia \texttt{scanner\_buffer\_destroy}. Syntaktický analyzátor si tokeny vyžaduje postupne volaním funkcie \texttt{get\_next\_token}, ktorá vracia štruktúru \texttt{Token} s~typom, atribútom a~pozíciou v~zdrojovom kóde (riadok a~stĺpec).
+
+Z~dôvodu požiadaviek jazyka IFJ26 a~implementovaných rozšírení má naše riešenie nasledujúce odchýlky od štandardného modelu konečného automatu:
+\begin{itemize}
+    \item \textbf{Sledovanie odsadenia a~zátvoriek:} Pred prechodom do hlavného automatu skener na začiatku riadka (\texttt{at\_line\_start}) počíta úvodné medzery, z~hľadiska zmeny odsadenia ignoruje prázdne a~čisto komentárové riadky, porovnáva odsadenie so zásobníkom \texttt{indent\_stack} (kapacita \texttt{STACK\_MAX = 128}) a~generuje tokeny \texttt{TOK\_INDENT} a~\texttt{TOK\_DEDENT}. Tabulátor na začiatku neprázdneho riadka alebo nekonzistentná úroveň odsadenia vyvolá lexikálnu chybu~1. Viacnásobné uzatváranie blokov (aj pred \texttt{TOK\_EOF}) riadi počítadlo \texttt{pending\_dedents}. Vnútri okrúhlych zátvoriek (\texttt{paren\_count > 0}) sa potláča generovanie \texttt{TOK\_NEWLINE} aj zmeny blokov a~overuje sa väčšie odsadenie pokračovacích riadkov oproti aktuálnej úrovni bloku.
+    \item \textbf{Zásobník režimov pre interpolované reťazce (\texttt{INTERPOLATEDS}):} Podporu jedno a~viacriadkových interpolovaných reťazcov a~vnorených výrazov \texttt{\$\{...\}} zabezpečuje zásobník \texttt{mode\_stack} (kapacita \texttt{STACK\_MAX = 128}) prepínajúci režimy \texttt{MODE\_NORMAL}, \texttt{MODE\_ISTRING\_SINGLE}, \texttt{MODE\_ISTRING\_MULTI} a~\texttt{MODE\_INTERP\_ID}. Úvod \texttt{s\textquotedbl} alebo \texttt{s\textquotedbl\textquotedbl\textquotedbl} vloží príslušný reťazcový režim a~vráti \texttt{TOK\_INTERP\_START}, textové časti sa vracajú ako \texttt{TOK\_INTERP\_RAW} a~ukončovacie úvodzovky režim odoberú a~vrátia \texttt{TOK\_INTERP\_END}. Pri interpolácii premennej (\texttt{\$id}) skener vráti \texttt{TOK\_DOLLAR}, dočasne prepne do \texttt{MODE\_INTERP\_ID} a~po načítaní identifikátora sa vráti späť; pri \texttt{\$\{} vráti \texttt{TOK\_LBRACE}, vloží na zásobník \texttt{MODE\_NORMAL} a~po uzatváracej zátvorke \texttt{\}} (\texttt{TOK\_RBRACE}) režim odoberie.
+    \item \textbf{Vnorené blokové komentáre:} Blokové komentáre \texttt{/* ... */} spracúva funkcia \texttt{skip\_block\_comment} s~počítadlom úrovne vnorenia \texttt{nesting\_level}. Ak komentár neobsahuje koniec riadka, správa sa ako biely znak; v~opačnom prípade vystupuje mimo zátvoriek ako \texttt{TOK\_NEWLINE} (v~zátvorkách len aktivuje kontrolu odsadenia ďalšieho riadka) a~skener overuje, že za ním na danom fyzickom riadku nasledujú už len biele znaky. Neukončený komentár (vrátane vnoreného) alebo nepovolené znaky za viacriadkovým komentárom vyvolajú lexikálnu chybu~1.
+    \item \textbf{Viacznakový lookahead a~dynamický buffer:} Funkcie \texttt{next\_char} a~\texttt{unget\_char} využívajú vlastný 4-prvkový buffer \texttt{unget\_buf} s~aktualizáciou riadka a~stĺpca, čo umožňuje rozlíšiť sekvencie \texttt{\textquotedbl\textquotedbl\textquotedbl}, \texttt{s\textquotedbl\textquotedbl\textquotedbl} a~desatinnú bodku od bodkového operátora. Lexémy sa ukladajú do dynamicky alokovaného poľa \texttt{buffer}; pri číselných literáloch sa pred prevodom (\texttt{strtoll}, \texttt{strtod}) odstraňujú oddeľovacie podčiarkovníky \texttt{\_}.
+    \item \textbf{Kľúčové slová a~hlásenie chýb:} Kľúčové slová (vrátane \texttt{Boolean} a~\texttt{extension} z~rozšírení) a~booleovské literály (\texttt{true}, \texttt{false}) sa nerozlišujú vetvením stavov automatu, ale dodatočne funkciou \texttt{check\_keyword} po načítaní identifikátora. Samostatný znak \texttt{\_} sa v~\texttt{MODE\_NORMAL} odovzdáva ako \texttt{TOK\_UNDERSCORE}, kým v~interpolácii vyvoláva lexikálnu chybu~1. V~súlade s~návratovými kódmi špecifikácie hlási skener v~troch situáciách priamo syntaktickú chybu~2 (nedostatočné odsadenie pokračovacieho riadka v~zátvorkách, biely znak za \texttt{@} a~neplatný sufix číselného literálu s~výnimkou nepodporovaného sufixu \texttt{f}\slash\texttt{F}, ktorý vyvoláva lexikálnu chybu~1); pretečenie interných zásobníkov, lookahead buffera alebo zlyhanie alokácie pamäte končí internou chybou~99.
+\end{itemize}
+
+\begin{landscape}
+\begin{figure}[H]
+    \centering
+    \includegraphics[page=1, width=0.98\linewidth, height=0.86\textheight, keepaspectratio]{FSM.pdf}
+    \caption{Konečný automat lexikálneho analyzátora jazyka IFJ26.}
+    \label{fig:fsm}
+\end{figure}
+\end{landscape}
 
 \section{Syntaktická analýza}
-TODO: navrhnutá LL gramatika, LL tabuľka
+Syntaktická analýza je rozdelená do dvoch častí a~ako výstup vytvára abstraktný syntaktický strom (AST). Vytvára iba štruktúru a~v~následnej časti (sémantickej analýze) sa dekoruje strom. Modul \texttt{parser} kontroluje štruktúru programu (definície funkcií, príkazy, podmienky, cykly a~rozšírenia) podľa navrhnutej LL gramatiky. Keď narazí na výraz, odovzdá ho modulu \texttt{expr\_parser}, ktorý výrazy spracúva pomocou precedenčnej tabuľky.
+
+\subsection{LL gramatika a~LL tabuľka}
+\begin{figure}[H]
+    \centering
+    \includegraphics[page=1, width=0.95\linewidth, height=0.71\textheight, keepaspectratio, trim=1.4cm 1.2cm 1.4cm 1.2cm, clip]{LL-gramatika.pdf}
+    \caption{LL gramatika jazyka IFJ26 (1--52)}
+    \label{fig:ll_grammar_1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[page=2, width=0.95\linewidth, trim=1.4cm 18.2cm 1.4cm 1.2cm, clip]{LL-gramatika.pdf}
+    \caption{LL gramatika jazyka IFJ26 (53--70)}
+    \label{fig:ll_grammar_2}
+\end{figure}
+
+\begin{landscape}
+\begin{table}[H]
+    \centering
+    \includegraphics[page=1, width=0.98\linewidth, height=0.86\textheight, keepaspectratio, trim=0.5cm 0.5cm 0.5cm 0.5cm, clip]{LL-tabulka.pdf}
+    \caption{LL syntaktická rozkladová tabuľka jazyka IFJ26.}
+    \label{tab:ll_table}
+\end{table}
+\end{landscape}
+
+\subsection{Precedenčná analýza výrazov}
+Výrazy spracúva \texttt{expr\_parser} podľa precedenčnej tabuľky (Tabuľka~\ref{tab:prec}), ktorá určuje priority operátorov. Ako operand (\texttt{i}) berie literály, premenné, volania funkcií\slash metód, lambdy aj interpolované reťazce. Koniec výrazu (\texttt{\$}) spozná podľa nasledujúceho tokenu (napr.~nový riadok, \texttt{then}, \texttt{do} alebo čiarka).
+
+\begin{table}[H]
+    \centering
+    \includegraphics[page=1, width=0.96\linewidth, trim=1.2cm 18.2cm 1.2cm 1.1cm, clip]{Precedencna-tabulka.pdf}
+    \caption{Precedenčná tabuľka pre analýzu výrazov.}
+    \label{tab:prec}
+\end{table}
+
+\section{Sémantická analýza}
+
+\subsection{Mechanizmus prechodu AST}
+Pred spustením samotnej analýzy sa inicializuje globálny rozsah platnosti a~zaregistrujú sa doň všetky vstavané funkcie jazyka. Sémantický analyzátor následne prechádza abstraktný syntaktický strom (AST) v~dvoch priechodoch:
+
+\begin{enumerate}
+    \item \textbf{priechod (plytký priechod, registrácia signatúr):}
+    \begin{itemize}
+        \item Zozbieranie deklarácií vrcholových funkcií a~extension metód do globálnej tabuľky symbolov, čo umožňuje dopredné volania a~vzájomnú rekurziu. Extension metódy sa ukladajú pod zloženým kľúčom \texttt{<Typ>\#<názov>}, aby nedochádzalo ku kolíziám medzi rôznymi typmi.
+        \item Kontrola duplicít názvov parametrov naprieč všetkými zoznamami parametrov (vrátane kolízie s~názvom receivera pri extension metódach).
+        \item Overenie, že program obsahuje práve jednu funkciu označenú ako \texttt{main}, tá sa nenachádza v~extension bloku, má práve jeden prázdny zoznam parametrov a~-- ak je uvedený~-- návratový typ \texttt{Unit}.
+    \end{itemize}
+    \item \textbf{priechod (hĺbkový priechod, typová kontrola a~anotácia AST):}
+    \begin{itemize}
+        \item Vygenerovanie unikátnych návestí funkcií (\texttt{\$main}, \texttt{fn\$<názov>}, \texttt{ext\$<typ>\$<názov>}) a~unikátnych mien lokálnych premenných a~parametrov (\texttt{<názov>\$<id>}) pre generátor kódu.
+        \item Analýza tiel funkcií:
+        \begin{itemize}
+            \item \textbf{blokové telo:} postupné spracovanie príkazov cez \texttt{analyze\_stmt}, overenie kompatibility návratovej hodnoty v~príkaze \texttt{return} alebo poslednom výraze bloku (vrátane kontroly vetiev \texttt{if} na konci tela),
+            \item \textbf{jednoriadkové telo:} vyhodnotenie výrazu cez \texttt{analyze\_expr}, odvodenie typu pri \texttt{TYPE\_UNINFERRED} alebo overenie kompatibility s~explicitným návratovým typom.
+        \end{itemize}
+        \item \textbf{On-demand inferencia:} ak funkcia volá inú, zatiaľ nespracovanú funkciu bez explicitného návratového typu (\texttt{TYPE\_UNINFERRED}), analyzátor ju najprv vyhodnotí dopredu (\texttt{infer\_function\_on\_demand}). Pri zacyklení (priama alebo vzájomná rekurzia bez explicitného typu) hlási typovú chybu. Rekurzívne volanie bez explicitného typu sa overuje aj dodatočným prechodom AST (\texttt{ast\_calls\_func}).
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Rozsahy platnosti a~tabuľka symbolov}
+Každý blok príkazov, funkcia aj lambda má vlastný rozsah platnosti na zásobníku tabuliek symbolov. Nový rozsah sa pridáva s~príznakom \texttt{can\_bubble}:
+\begin{itemize}
+    \item \texttt{can\_bubble = true} (vnorené bloky): povoľuje zatieňovanie (shadowing) a~vyhľadávanie symbolov smerom nahor v~rodičovských lokálnych rozsahoch.
+    \item \texttt{can\_bubble = false} (telá funkcií a~lambdy): pri vyhľadávaní preskočí lokálne rodičovské rozsahy priamo do globálneho rozsahu~-- zachováva prístup ku globálnym a~vstavaným funkciám, no zabraňuje prístupu k~lokálnym premenným nadradenej funkcie (zákaz closures v~lambdách).
+\end{itemize}
+Po ukončení bloku sa rozsah zo zásobníka odpojí (\texttt{scope\_pop}), ale tabuľka symbolov sa fyzicky neuvoľní~-- odloží sa do pomocného zoznamu (\texttt{g\_popped\_scopes}). Tým zostávajú ukazovatele na symboly v~uzloch AST platné pre generátor kódu až do záverečného uvoľnenia cez \texttt{scope\_stack\_free}.
+
+\subsection{Typová kontrola, inferencia a~podpora rozšírení}
+\begin{itemize}
+    \item \textbf{Implicitné konverzie:} V~povolených kontextoch (aritmetické a~relačné operátory, priradenie, argumenty volaní, návratová hodnota) sa implicitná konverzia \texttt{Int} na \texttt{Double} označí príznakom \texttt{needs\_int2float} na príslušnom uzle AST.
+    \item \textbf{Špecifické konštrukcie a~rozšírenia:} Analyzátor overuje volania s~viacerými zoznamami parametrov vrátane reťazených volaní vrátených funkcií, anonymné funkcie (lambdy bez príkazu \texttt{return} a~bez closures), extension metódy aj interpolované reťazce.
+    \item \textbf{Ošetrenie chýb:} Pri prvej sémantickej chybe analyzátor vypíše hlásenie s~číslom riadku na \texttt{stderr} a~ukončí preklad s~príslušným chybovým kódom.
+\end{itemize}
+
+\section{Použité dátové štruktúry}
+
+\subsection{Tabuľka symbolov (\texorpdfstring{\texttt{symtable}}{symtable})}
+Tabuľka symbolov je implementovaná podľa varianty \textbf{TRP-izp} (tabuľka s~rozptýlenými položkami a~otvoreným adresovaním) ako samostatný abstraktný dátový typ priamo v~module \texttt{symtable.c}\slash\texttt{symtable.h} s~fixnými typmi kľúča (\texttt{char*}) a~hodnoty (\texttt{Symbol*}).
+\begin{itemize}
+    \item \textbf{Hašovanie a~riešenie kolízií:} Použitá je reťazcová hašovacia funkcia \texttt{djb2} (počiatočná hodnota~5381, iteratívny výpočet \texttt{hash * 33 + c}). Kolízie sú riešené lineárnym skúšaním s~pevným krokom \texttt{DEFAULT\_STEP\_SIZE = 2}. Keďže všetky veľkosti tabuľky sú nepárne prvočísla, krok~2 je s~veľkosťou tabuľky vždy nesúdeliteľný a~pri skúšaní sa zaručene prejdú všetky sloty.
+    \item \textbf{Dynamické zväčšovanie:} Počiatočná kapacita tabuľky je \texttt{DEFAULT\_TABLE\_SIZE = 31}. Pri dosiahnutí prahu zaplnenia \texttt{RESIZE\_THRESHOLD = 0.6} sa tabuľka automaticky zväčší na najbližšie vyššie prvočíslo z~predpočítaného poľa \texttt{PRIMES} (až po~67\,108\,859) a~všetky obsadené položky sa znova zahašujú (\texttt{resize\_table}).
+    \item \textbf{Stavy slotov a~mazanie:} Každý slot (\texttt{SymtableSlot}) nesie stav \texttt{EMPTY}, \texttt{OCCUPIED} alebo \texttt{DELETED}. Mazanie jednotlivých položiek nie je potrebné, pretože rozsahy platnosti sa po opustení bloku odhadzujú a~neskôr uvoľňujú ako celok (\texttt{symtable\_dispose}, \texttt{symtable\_free}).
+    \item \textbf{Ukladané dáta:} Položka \texttt{Symbol} uchováva druh symbolu (\texttt{EntryType}), dátový typ (\texttt{Type}), príznaky deklarácie a~meniteľnosti (\texttt{is\_mutable}) a~unikátny názov pre generátor kódu (\texttt{codegen\_name}). Pri funkciách a~extension metódach obsahuje navyše štruktúru \texttt{FunctionInfo} (návratový typ, príznak explicitného typu a~\texttt{is\_main}, pole zoznamov parametrov \texttt{ParamList}, návestie \texttt{codegen\_label} a~prípadný \texttt{receiver\_symbol}) a~typ receivera (\texttt{receiver\_type}).
+    \item \textbf{Reprezentácia typov (\texttt{Type}):} Primitívne typy aj funkčné typy (\texttt{TYPE\_FUNC} pre lambdy a~funkcie vyššieho rádu) sú reprezentované jednotnou rekurzívnou štruktúrou uchovávajúcou pole typov parametrov a~návratový typ. Pre funkcie s~neodvodeným návratovým typom po 1.~priechode slúži zástupný druh \texttt{TYPE\_UNINFERRED}.
+\end{itemize}
+
+\subsection{Abstraktný syntaktický strom (\texorpdfstring{\texttt{ast}}{ast})}
+Abstraktný syntaktický strom slúži ako centrálna vnútorná reprezentácia medzi syntaktickým analyzátorom, sémantickým analyzátorom a~generátorom kódu.
+\begin{itemize}
+    \item \textbf{Reprezentácia uzlov:} Každý uzol (\texttt{ASTNode}) je realizovaný ako označkovaný \texttt{union} rozlíšený enumeráciou \texttt{ASTNodeKind} (17~druhov uzlov pokrývajúcich vrcholové bloky a~definície, príkazy, výrazy, volania, lambdy aj interpolované reťazce) a~uchováva číslo riadku (\texttt{line}) pre presné chybové hlásenia.
+    \item \textbf{Dynamické polia v~uzloch:} Bloky (\texttt{AST\_PROGRAM}, \texttt{AST\_BLOCK}, \texttt{AST\_EXT\_BLOCK}) ukladajú zoznam poduzlov v~dynamicky rastúcom poli (počiatočná kapacita~8 s~exponenciálnym zdvojnásobovaním). Volania (\texttt{AST\_CALL}, \texttt{AST\_METHOD\_CALL}) podporujú ľubovoľný počet zoznamov argumentov (\texttt{ArgList}) a~interpolované reťazce (\texttt{AST\_INTERP\_STR}) dynamické pole častí.
+    \item \textbf{Sémantické anotácie:} Okrem syntaktickej štruktúry obsahuje každý uzol trojicu atribútov, ktoré dopĺňa sémantický analyzátor: výsledný typ výrazu (\texttt{inferred\_type}), priamy ukazovateľ na záznam v~tabuľke symbolov (\texttt{symbol}) a~príznak implicitnej konverzie \texttt{Int} $\rightarrow$ \texttt{Double} (\texttt{needs\_int2float}). Generátor kódu tak pracuje priamo s~anotovaným stromom bez opätovného vyhľadávania v~tabuľke symbolov.
+    \item \textbf{Správa pamäte:} Funkcia \texttt{ast\_free} rekurzívne uvoľňuje všetky uzly, reťazce a~odvodené typy; ukazovatele \texttt{symbol} zámerne neuvoľňuje, keďže ich vlastníkom je tabuľka symbolov.
+\end{itemize}
+
+\section{Generovanie cieľového kódu}
+Generátor cieľového kódu (\texttt{codegen.c}, \texttt{codegen.h}) je záverečnou fázou prekladača. Prostredníctvom funkcií \texttt{codegen\_generate} a~\texttt{codegen} prechádza sémanticky anotovaný AST (\texttt{AST\_PROGRAM}) a~priamo na základe uložených anotácií (\texttt{symbol}, \texttt{inferred\_type}, \texttt{needs\_int2float}) bez ďalšieho vyhľadávania v~tabuľke symbolov produkuje výsledný program v~jazyku \texttt{IFJcode26}.
+
+\subsection{Štruktúra výstupného kódu a~správa buffrov}
+Generovanie prebieha v~kontexte \texttt{CodegenContext} nad troma dynamicky rastúcimi textovými bufframi (\texttt{CodeBuffer}), ktoré umožňujú správne zoradiť jednotlivé časti výstupu:
+\begin{itemize}
+    \item \textbf{Hlavný výstupný buffer (\texttt{out\_buf}):} Obsahuje hlavičku \texttt{.IFJcode26}, štartovaciu sekvenciu programu (definíciu a~inicializáciu globálneho návratového registra \texttt{GF@\$retval} na \texttt{nil@nil}, \texttt{CREATEFRAME}, \texttt{CALL \$main}, \texttt{CLEARS} a~\texttt{EXIT int@0}), za ktorou nasledujú podprogramy vstavaných funkcií (\texttt{emit\_builtins}) a~všetky používateľské funkcie aj rozširujúce metódy (\texttt{gen\_func\_def}).
+    \item \textbf{Buffer tela funkcie (\texttt{body\_buf}):} Zhromažďuje inštrukcie tela aktuálne prekladanej funkcie ešte pred zápisom jej prológu do cieľového buffra, čo umožňuje vygenerovať všetky deklarácie premenných hromadne na začiatok funkcie.
+    \item \textbf{Buffer lambda funkcií (\texttt{lambdas\_buf}):} Uchováva vygenerované podprogramy anonymných funkcií (\texttt{lambda\$<id>}), ktoré vznikajú počas prekladu výrazov vnútri iných funkcií, a~na záver sa pripája za hlavný výstupný buffer.
+\end{itemize}
+
+\subsection{Volacia konvencia, rámce a~deklarácia premenných}
+Pre správnu podporu rekurzie, vnorených volaní a~cyklov využíva generátor jednotnú prácu s~pamäťovými rámcami \texttt{GF}, \texttt{LF} a~\texttt{TF}:
+\begin{itemize}
+    \item \textbf{Odovzdávanie argumentov a~návratovej hodnoty:} Funkcia \texttt{emit\_call\_lists} najskôr vyhodnotí všetky argumenty zľava doprava do pomocných operandov a~až potom vytvorí dočasný rámec (\texttt{CREATEFRAME}) s~parametrami \texttt{TF@\$arg0}, \texttt{TF@\$arg1}, \dots, aby vnorené volania v~argumentoch neprepísali pripravovaný rámec. Po inštrukcii \texttt{CALL} volajúci skopíruje výsledok z~globálneho registra \texttt{GF@\$retval} do lokálnej pomocnej premennej (\texttt{LF@\$tmp<id>}).
+    \item \textbf{Prológ a~epilóg funkcie (\texttt{gen\_function\_impl}):} Každá funkcia začína návestím a~inštrukciou \texttt{PUSHFRAME}, skopíruje argumenty \texttt{LF@\$arg<n>} do unikátne pomenovaných lokálnych premenných parametrov a~končí spoločným epilógom \texttt{LABEL <návestie>\$epilogue} s~\texttt{POPFRAME} a~\texttt{RETURN}. Príkaz \texttt{return} uloží výsledok do \texttt{GF@\$retval} (pri návratovom type \texttt{Unit} vždy \texttt{nil@nil}) a~vykoná skok na epilóg.
+    \item \textbf{Presun deklarácií na začiatok funkcie (\emph{hoisting} \texttt{DEFVAR}):} Keďže interpret \texttt{IFJcode26} neumožňuje opakované vykonanie inštrukcie \texttt{DEFVAR} pre tú istú premennú v~rovnakom rámci (napr.~vnútri cyklu \texttt{while}), generátor najprv rekurzívne zozbiera všetky deklarácie lokálnych premenných v~tele funkcie (\texttt{collect\_local\_vars}, bez zostupu do vnorených lámbd), vygeneruje telo do \texttt{body\_buf} a~až následne vypíše všetky inštrukcie \texttt{DEFVAR} pre parametre, lokálne premenné aj pomocné premenné \texttt{LF@\$tmp<id>} práve raz hneď za \texttt{PUSHFRAME}. Pre nedekorované premenné vo vnorených blokoch udržiava záložnú tabuľku \texttt{fallback\_vars}.
+\end{itemize}
+
+\subsection{Preklad výrazov, vstavaných funkcií a~rozšírení}
+\begin{itemize}
+    \item \textbf{Literály, konverzie a~operátory:} Literály sa formátujú do tvaru \texttt{IFJcode26} (\texttt{int@}, \texttt{float@\%a}, \texttt{bool@}, \texttt{nil@nil} pre \texttt{Unit} a~reťazce \texttt{string@} s~escapovaním bielych, špeciálnych a~ne-ASCII znakov cez \texttt{\textbackslash xxx}). Ak uzol nesie anotáciu \texttt{needs\_int2float}, generátor po vyhodnotení automaticky vloží inštrukciu \texttt{INT2FLOAT}. Reťazcové sčítanie využíva \texttt{CONCAT}, negované relačné operátory (\texttt{!=}, \texttt{<=}, \texttt{>=}) kombinujú \texttt{EQ}\slash\texttt{GT}\slash\texttt{LT} s~\texttt{NOT} a~celočíselné delenie (\texttt{Int / Int}) po inštrukcii \texttt{IDIV} koriguje záporný podiel so zvyškom smerom k~nule (namiesto zaokrúhľovania k~$-\infty$).
+    \item \textbf{Riadiace štruktúry a~skrátené vyhodnocovanie:} Podmienky \texttt{if}\slash\texttt{else} a~cykly \texttt{while} generujú unikátne návestia (\texttt{alloc\_label}) a~podmienené skoky \texttt{JUMPIFEQ} pri hodnote \texttt{bool@false}. Logické operátory \texttt{\&\&} a~\texttt{||} (\texttt{BOOLTHEN}) implementujú skrátené vyhodnocovanie (\emph{short-circuit}), takže pravý operand sa nevyhodnocuje, ak výsledok určuje už ľavý operand.
+    \item \textbf{Vstavané funkcie (\texttt{emit\_builtins}):} Generujú sa priamo ako podprogramy \texttt{IFJcode26}: \texttt{print} (výpis \texttt{Unit} ako \texttt{()} cez \texttt{TYPE}), vstupné funkcie \texttt{readLine}, \texttt{readInt}, \texttt{readDouble} a~\texttt{readBoolean} (inštrukcia \texttt{READ}), konverzné funkcie \texttt{toStr} (vetvenie podľa \texttt{TYPE}, \texttt{INT2STR}, \texttt{FLOAT2STR}) a~\texttt{toInt} (\texttt{FLOAT2INT}), ako aj reťazcové funkcie \texttt{strLength} (\texttt{STRLEN}), \texttt{subStr} (cyklus s~\texttt{GETCHAR} a~\texttt{CONCAT} s~kontrolou medzí končiacou \texttt{EXIT int@40}), \texttt{ord} (kontrola rozsahu vracajúca \texttt{-1} alebo \texttt{STRI2INT}) a~\texttt{chr} (\texttt{INT2CHAR}).
+    \item \textbf{Podpora rozšírení:} Funkcie bez zoznamu parametrov (\texttt{PARAMLISTS}) sa vyvolajú priamo pri vyhodnotení identifikátora a~viacnásobné zoznamy parametrov sa splošťujú do postupných argumentov \texttt{TF@\$arg0}, \texttt{TF@\$arg1}, \dots{} Pri rozširujúcich metódach (\texttt{EXTKW}) sa vyhodnotený receiver odovzdáva ako implicitný argument \texttt{TF@\$arg0}. Anonymné funkcie a~funkcie ako hodnoty (\texttt{LAMBDAS}) sa prekladajú reentrantne pomocou funkcií \texttt{save\_func\_state} a~\texttt{restore\_func\_state} (uloženie a~obnovenie stavu vonkajšej funkcie) a~za behu sú reprezentované reťazcom s~názvom svojho návestia, čo umožňuje dynamické aj reťazené volania (\texttt{CALL LF@<premenná>}). Interpolované reťazce (\texttt{INTERPOLATEDS}) sa zostavujú postupným spájaním (\texttt{CONCAT}) textových častí a~výsledkov vnorených výrazov či blokov prevedených volaním \texttt{fn\$toStr}.
+\end{itemize}
 
 \section{Popis modulov}
-TODO
+\begin{description}
+    \item[\texttt{main.c}] Vstupný bod prekladača, ktorý riadi postupnosť jednotlivých fáz prekladu (lexikálnu, syntaktickú a~sémantickú analýzu a~generovanie cieľového kódu), zabezpečuje uvoľnenie alokovaných štruktúr (AST, zásobník tabuliek symbolov) a~vracia príslušný návratový kód.
+    \item[\texttt{scanner.c}, \texttt{scanner.h}] Lexikálny analyzátor realizovaný ako konečný automat rozšírený o~zásobník režimov a~sledovanie odsadenia, ktorý zo vstupného programu postupne generuje tokeny pre parser.
+    \item[\texttt{token.h}] Hlavičkový súbor definujúci enum typov tokenov a~štruktúru lexikálneho tokenu vrátane jeho atribútu a~pozície v~zdrojovom kóde.
+    \item[\texttt{parser.c}, \texttt{parser.h}] Syntaktický analyzátor, ktorý kontroluje štruktúru programu podľa LL gramatiky a~skladá výsledný AST.
+    \item[\texttt{expr\_parser.c}, \texttt{expr\_parser.h}] Precedenčný analyzátor, ktorý spracúva výrazy podľa precedenčnej tabuľky a~vytvára pre ne podstromy AST.
+    \item[\texttt{ast.c}, \texttt{ast.h}] Definícia dátovej štruktúry abstraktného syntaktického stromu s~podporou sémantických anotácií, konštruktorov jednotlivých druhov uzlov a~rekurzívneho uvoľňovania pamäte.
+    \item[\texttt{symtable.c}, \texttt{symtable.h}] Abstraktný dátový typ tabuľky symbolov realizovaný ako hašovacia tabuľka s~otvoreným adresovaním (variant TRP-izp), funkciou \texttt{djb2}, lineárnym skúšaním s~krokom~2 a~dynamickým rehashovaním.
+    \item[\texttt{semantic.c}, \texttt{semantic.h}] Dvojpriechodový sémantický analyzátor so zásobníkom rozsahov platnosti, on-demand inferenciou návratových typov, typovou kontrolou výrazov, overovaním rozšírení a~anotáciou AST pre generátor kódu.
+    \item[\texttt{codegen.c}, \texttt{codegen.h}] Generátor cieľového kódu, ktorý prechádza sémanticky dekorovaný AST a~produkuje výsledné inštrukcie v~jazyku IFJcode26 vrátane vstavaných funkcií, rozširujúcich metód a~lambda výrazov.
+    \item[\texttt{error.c}, \texttt{error.h}] Pomocný modul na spracovanie chýb, ktorý vypisuje lexikálne, syntaktické a~sémantické chyby s~číslom riadku a~ukončuje prekladač so správnym chybovým kódom.
+    \item[\texttt{utils.c}, \texttt{utils.h}] Pomocný modul poskytujúci bezpečné obaľovacie funkcie pre správu dynamickej pamäte (\texttt{xmalloc}, \texttt{xrealloc}, \texttt{xfree}), ktoré pri zlyhaní alokácie korektne ukončia prekladač s~internou chybou~99.
+\end{description}
 
 \section{Využitie AI nástrojov}
-TODO
+Nástroje AI sme v~projekte využívali predovšetkým pri testovaní okrajových prípadov (\emph{edge cases}). Po vytvorení každého modulu a~základných testov sme s~pomocou AI navrhovali okrajové testovacie scenáre, na ktorých sme overovali správanie modulu a~odstraňovali nájdené chyby. AI nástroje nám taktiež pomáhali s~grafickým spracovaním a~úpravou vizuálnej stránky diagramov a~schém použitých v~dokumentácii.
 
 \section{Bibliografia}
+\begingroup
+\renewcommand{\section}[2]{}%
 \begin{thebibliography}{9}
-    \bibitem{ifj_slides} 
-    Ondryáš, O. a Křivka, Z.: Přednášky k předmětu IFJ, Fakulta informačních technologií VUT v Brně, 2026.
+    \bibitem{ifj_slides}
+    Ondryáš,~O. a~Křivka,~Z.: Přednášky k~předmětu IFJ, Fakulta informačních technologií VUT v~Brně, 2026.
     \bibitem{ial_slides}
-    Přednášky k předmětu IAL, Fakulta informačních technologií VUT v Brně, 2026.
+    Přednášky k~předmětu IAL, Fakulta informačních technologií VUT v~Brně, 2026.
 \end{thebibliography}
+\endgroup
 
 \end{document}
